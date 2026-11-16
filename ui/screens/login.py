@@ -1,30 +1,32 @@
 """
 Login Screen for Desktop Application.
-Course: CSM 216 - Python Project
-Student: Rounak Prasad
+Editorial / Swiss-Inspired Desktop Utility Prototype.
 
 Provides:
-- Application branding and title header.
-- Username and password inputs with show/hide password toggle.
-- Validation message banner.
-- Login action button with placeholder notification.
-- Navigation to Signup and direct preview to Dashboard.
+- Asymmetric 40/60 split-pane composition.
+- Left Pane: Product branding, clear purpose, security posture points.
+- Right Pane: Centered, clean form workspace with hairline inputs,
+  Show/Hide password toggle, fixed-height inline feedback zone,
+  authoritative Deep Indigo primary action, and Signup navigation link.
 """
 
 import tkinter as tk
 from tkinter import ttk
 from typing import TYPE_CHECKING, Optional
-from ui.components import MessageBanner, PasswordEntryHelper, create_card, create_labeled_entry
+from ui.components import MessageBanner, PasswordEntryHelper, create_hairline, create_labeled_entry
 from ui.theme import (
-    COLOR_BG,
-    COLOR_CARD,
-    COLOR_PRIMARY,
-    COLOR_TEXT_HEADING,
-    COLOR_TEXT_MUTED,
-    FONT_CARD_TITLE,
-    FONT_LABEL,
+    COLOR_CHARCOAL,
+    COLOR_HAIRLINE,
+    COLOR_INDIGO,
+    COLOR_INDIGO_HOVER,
+    COLOR_INK,
+    COLOR_PANEL_LEFT,
+    COLOR_SLATE_LIGHT,
+    COLOR_SLATE_MUTED,
+    COLOR_SURFACE,
+    FONT_DISPLAY_1,
+    FONT_FIELD_LABEL,
     FONT_SMALL,
-    FONT_TITLE,
 )
 
 if TYPE_CHECKING:
@@ -32,7 +34,7 @@ if TYPE_CHECKING:
 
 
 class LoginScreen(ttk.Frame):
-    """Screen 1: User Login interface."""
+    """Screen 1: User Login interface (Editorial Split-Pane Architecture)."""
 
     def __init__(
         self,
@@ -45,9 +47,11 @@ class LoginScreen(ttk.Frame):
         self.app = app
         self.initial_success_message = success_message
 
-        # Configure root grid weights for responsive centering
+        # Asymmetric column layout: 40% left pane, 1px divider, 60% right pane
         self.grid_rowconfigure(0, weight=1)
-        self.grid_columnconfigure(0, weight=1)
+        self.grid_columnconfigure(0, weight=4)  # Left Pane (40%)
+        self.grid_columnconfigure(1, weight=0)  # Hairline Divider
+        self.grid_columnconfigure(2, weight=6)  # Right Pane (60%)
 
         self._build_ui()
 
@@ -56,97 +60,234 @@ class LoginScreen(ttk.Frame):
             self.banner.show_success(self.initial_success_message)
 
     def _build_ui(self) -> None:
-        """Constructs the centered card layout and form fields."""
-        # Main center wrapper frame
-        center_wrapper = ttk.Frame(self, style="TFrame")
-        center_wrapper.grid(row=0, column=0, padx=20, pady=20)
+        """Constructs the asymmetric split-pane layout and editorial widgets."""
+        # =============================================================
+        # 1. LEFT PANE: Identity & Guidance (40%)
+        # =============================================================
+        left_pane = tk.Frame(self, bg=COLOR_PANEL_LEFT)
+        left_pane.grid(row=0, column=0, sticky="nsew")
 
-        # 1. Branding Header
-        brand_frame = ttk.Frame(center_wrapper, style="TFrame")
-        brand_frame.pack(fill="x", pady=(0, 16))
+        # Top Content Frame inside Left Pane
+        left_content = tk.Frame(left_pane, bg=COLOR_PANEL_LEFT)
+        left_content.pack(fill="x", padx=36, pady=36)
 
-        badge = ttk.Label(
-            brand_frame,
-            text="CSM 216 • SECURE AUTH",
-            style="BrandBadge.TLabel",
+        # Eyebrow / Application Identity (Academic identifiers removed)
+        eyebrow = tk.Label(
+            left_content,
+            text="LOGIN AND SIGNUP SYSTEM",
+            font=("Segoe UI", 9, "bold"),
+            fg=COLOR_SLATE_MUTED,
+            bg=COLOR_PANEL_LEFT,
+            anchor="w",
         )
-        badge.pack(anchor="center", pady=(0, 8))
+        eyebrow.pack(fill="x", pady=(0, 4))
 
-        title = ttk.Label(
-            brand_frame,
-            text="Welcome Back",
-            style="Title.TLabel",
+        # Context Header
+        context_title = tk.Label(
+            left_content,
+            text="ACCOUNT ACCESS",
+            font=("Segoe UI", 13, "bold"),
+            fg=COLOR_INK,
+            bg=COLOR_PANEL_LEFT,
+            anchor="w",
         )
-        title.pack(anchor="center")
+        context_title.pack(fill="x", pady=(0, 14))
 
-        subtitle = ttk.Label(
-            brand_frame,
-            text="Enter your credentials to access your secure account",
-            style="Subtitle.TLabel",
+        # Hairline divider
+        divider_left = create_hairline(left_content, orient="horizontal", color=COLOR_HAIRLINE)
+        divider_left.pack(fill="x", pady=(0, 20))
+
+        # Purpose narrative
+        purpose = tk.Label(
+            left_content,
+            text="Welcome to your secure desktop\naccount portal.",
+            font=("Segoe UI", 10),
+            fg=COLOR_CHARCOAL,
+            bg=COLOR_PANEL_LEFT,
+            justify="left",
+            anchor="w",
         )
-        subtitle.pack(anchor="center", pady=(4, 0))
+        purpose.pack(fill="x", pady=(0, 20))
 
-        # 2. Card Container
-        card_outer, card_inner = create_card(center_wrapper, padding=28)
-        card_outer.pack(fill="x", ipadx=40)
+        # Security Posture Feature Points
+        features = [
+            "Offline & Private",
+            "Local Storage Protection",
+            "Automatic Lockout Defense",
+        ]
+        for feat in features:
+            feat_row = tk.Frame(left_content, bg=COLOR_PANEL_LEFT)
+            feat_row.pack(fill="x", pady=(0, 8))
+            bullet = tk.Label(
+                feat_row,
+                text="•",
+                font=("Segoe UI", 11, "bold"),
+                fg=COLOR_INDIGO,
+                bg=COLOR_PANEL_LEFT,
+            )
+            bullet.pack(side="left", padx=(0, 8))
+            feat_text = tk.Label(
+                feat_row,
+                text=feat,
+                font=("Segoe UI", 10),
+                fg=COLOR_CHARCOAL,
+                bg=COLOR_PANEL_LEFT,
+            )
+            feat_text.pack(side="left")
 
-        # Message Banner area
-        self.banner = MessageBanner(card_inner)
+        # Explanatory Note
+        narrative = tk.Label(
+            left_content,
+            text="Enter your registered credentials to authenticate and view your account overview.",
+            font=("Segoe UI", 9),
+            fg=COLOR_SLATE_MUTED,
+            bg=COLOR_PANEL_LEFT,
+            justify="left",
+            wraplength=260,
+            anchor="w",
+        )
+        narrative.pack(fill="x", pady=(20, 0))
+
+        # Left Pane Footer: Session badge
+        footer_frame = tk.Frame(left_pane, bg=COLOR_PANEL_LEFT)
+        footer_frame.pack(side="bottom", fill="x", padx=36, pady=28)
+
+        session_badge = tk.Label(
+            footer_frame,
+            text="Secure Desktop Session",
+            font=("Segoe UI", 9),
+            fg=COLOR_SLATE_LIGHT,
+            bg=COLOR_PANEL_LEFT,
+            anchor="w",
+        )
+        session_badge.pack(anchor="w")
+
+        # =============================================================
+        # 2. STRUCTURAL HAIRLINE DIVIDER (1px)
+        # =============================================================
+        divider_vert = create_hairline(self, orient="vertical", color=COLOR_HAIRLINE)
+        divider_vert.grid(row=0, column=1, sticky="ns")
+
+        # =============================================================
+        # 3. RIGHT PANE: Active Form Workspace (60%)
+        # =============================================================
+        right_pane = tk.Frame(self, bg=COLOR_SURFACE)
+        right_pane.grid(row=0, column=2, sticky="nsew")
+
+        # Proportional centering grid inside right pane
+        right_pane.grid_rowconfigure(0, weight=1)
+        right_pane.grid_rowconfigure(2, weight=1)
+        right_pane.grid_columnconfigure(0, weight=1)
+        right_pane.grid_columnconfigure(1, weight=3)
+        right_pane.grid_columnconfigure(2, weight=1)
+
+        # Form Container Frame
+        form_frame = tk.Frame(right_pane, bg=COLOR_SURFACE)
+        form_frame.grid(row=1, column=1, sticky="ew", padx=20, pady=24)
+
+        # Form Header
+        form_title = tk.Label(
+            form_frame,
+            text="Sign In",
+            font=FONT_DISPLAY_1,
+            fg=COLOR_INK,
+            bg=COLOR_SURFACE,
+            anchor="w",
+        )
+        form_title.pack(fill="x", pady=(0, 4))
+
+        form_subtitle = tk.Label(
+            form_frame,
+            text="Enter your username and password to continue.",
+            font=("Segoe UI", 10),
+            fg=COLOR_SLATE_MUTED,
+            bg=COLOR_SURFACE,
+            anchor="w",
+        )
+        form_subtitle.pack(fill="x", pady=(0, 14))
+
+        divider_right = create_hairline(form_frame, orient="horizontal", color=COLOR_HAIRLINE)
+        divider_right.pack(fill="x", pady=(0, 20))
 
         # Username Field
         self.user_frame, self.user_entry, self.user_var = create_labeled_entry(
-            card_inner,
-            label_text="Username",
+            form_frame,
+            label_text="USERNAME",
             placeholder="Enter your username",
+            bg=COLOR_SURFACE,
         )
 
-        # Password Field with Show/Hide toggle
+        # Password Field with integrated Show/Hide toggle
         self.password_helper = PasswordEntryHelper(
-            card_inner,
-            label_text="Password",
+            form_frame,
+            label_text="PASSWORD",
             placeholder="Enter your password",
+            parent_bg=COLOR_SURFACE,
         )
 
-        # Primary Login Button
+        # Fixed 28px Inline Feedback Zone (No Layout Shift)
+        self.banner = MessageBanner(
+            form_frame,
+            bg=COLOR_SURFACE,
+            reserve_space=True,
+        )
+
+        # Primary Action Button
         self.login_btn = ttk.Button(
-            card_inner,
-            text="Log In",
+            form_frame,
+            text="Sign In  →",
             style="Primary.TButton",
             command=self._handle_login_click,
             cursor="hand2",
         )
-        self.login_btn.pack(fill="x", pady=(8, 14))
+        self.login_btn.pack(fill="x", pady=(4, 16))
 
         # Navigation to Signup
-        signup_row = ttk.Frame(card_inner, style="Card.TFrame")
-        signup_row.pack(anchor="center", pady=(4, 0))
+        signup_row = tk.Frame(form_frame, bg=COLOR_SURFACE)
+        signup_row.pack(anchor="w", pady=(2, 0))
 
-        signup_label = ttk.Label(
+        signup_label = tk.Label(
             signup_row,
-            text="Don't have an account?",
-            style="Card.TLabel",
+            text="New to the system?",
+            font=("Segoe UI", 10),
+            fg=COLOR_SLATE_MUTED,
+            bg=COLOR_SURFACE,
         )
-        signup_label.pack(side="left", padx=(0, 4))
+        signup_label.pack(side="left", padx=(0, 6))
 
-        self.signup_link = ttk.Button(
+        self.signup_link = tk.Button(
             signup_row,
-            text="Sign Up",
-            style="Ghost.TButton",
+            text="Create a new account",
+            relief="flat",
+            bd=0,
+            bg=COLOR_SURFACE,
+            fg=COLOR_INDIGO,
+            activebackground=COLOR_SURFACE,
+            activeforeground=COLOR_INDIGO_HOVER,
+            font=("Segoe UI", 10, "bold"),
             command=self._goto_signup,
             cursor="hand2",
         )
         self.signup_link.pack(side="left")
 
+        # Fluid keyboard navigation
+        self.user_entry.bind(
+            "<Return>",
+            lambda _e: self.password_helper.entry.focus_set(),
+        )
+        self.password_helper.entry.bind(
+            "<Return>",
+            lambda _e: self._handle_login_click(),
+        )
+
     def _handle_login_click(self) -> None:
-        """Placeholder action for Login button in Phase 2."""
-        username = self.user_var.get()
+        """Placeholder action for Login button prior to Phase 4."""
+        username = self.user_var.get().strip()
         if not username:
-            self.banner.show_info(
-                "UI Foundation Active: Enter credentials in Phase 4."
-            )
+            self.banner.show_info("Please enter your username to continue.")
         else:
             self.banner.show_info(
-                f"Ready for Phase 4: Authentication logic will verify '{username}'."
+                f"Ready for Phase 4: Authentication will verify '{username}'."
             )
 
     def _goto_signup(self) -> None:

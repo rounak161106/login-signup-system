@@ -243,6 +243,78 @@ class TestUIFoundation(unittest.TestCase):
         self.assertIsNotNone(screen.confirm_new_helper)
         self.assertIsNotNone(screen.banner)
 
+    def test_login_screen_split_pane_structure(self) -> None:
+        """Verify LoginScreen uses 40/60 asymmetric grid column weights."""
+        screen = self.app.show_screen(LoginScreen)
+        self.app.update_idletasks()
+        self.assertIsInstance(screen, LoginScreen)
+        col0 = screen.grid_columnconfigure(0)
+        col1 = screen.grid_columnconfigure(1)
+        col2 = screen.grid_columnconfigure(2)
+        self.assertEqual(col0["weight"], 4)
+        self.assertEqual(col1["weight"], 0)
+        self.assertEqual(col2["weight"], 6)
+
+    def test_login_screen_editorial_branding_and_no_academic_labels(self) -> None:
+        """Verify academic identifiers are absent from user-facing LoginScreen text."""
+        screen = self.app.show_screen(LoginScreen)
+        self.app.update_idletasks()
+        self.assertIsInstance(screen, LoginScreen)
+
+        def get_all_text(widget):
+            texts = []
+            for child in widget.winfo_children():
+                from tkinter import Label, ttk
+                if isinstance(child, (ttk.Label, Label)):
+                    texts.append(child.cget("text"))
+                texts.extend(get_all_text(child))
+            return texts
+
+        all_texts = get_all_text(screen)
+        joined = " ".join(all_texts)
+        self.assertNotIn("CSM 216", joined)
+        self.assertNotIn("Rounak Prasad", joined)
+        self.assertIn("LOGIN AND SIGNUP SYSTEM", joined)
+        self.assertIn("ACCOUNT ACCESS", joined)
+        self.assertIn("Sign In", joined)
+
+    def test_message_banner_fixed_height_zero_layout_shift(self) -> None:
+        """Verify MessageBanner with reserve_space=True does not collapse on clear()."""
+        screen = self.app.show_screen(LoginScreen)
+        self.app.update_idletasks()
+        banner = screen.banner
+        self.assertTrue(banner.frame.winfo_ismapped())
+
+        banner.show_error("Test Error")
+        self.app.update_idletasks()
+        self.assertTrue(banner.frame.winfo_ismapped())
+        self.assertIn("Test Error", banner.label.cget("text"))
+
+        banner.clear()
+        self.app.update_idletasks()
+        self.assertTrue(banner.frame.winfo_ismapped())
+        self.assertEqual(banner.label.cget("text"), "")
+
+    def test_login_screen_actions_and_keyboard_nav(self) -> None:
+        """Verify LoginScreen placeholder action and Enter key event bindings."""
+        screen = self.app.show_screen(LoginScreen)
+        self.app.update_idletasks()
+        self.assertIsInstance(screen, LoginScreen)
+
+        # Empty username click
+        screen._handle_login_click()
+        self.assertIn("Please enter your username", screen.banner.label.cget("text"))
+
+        # Populated username click
+        screen.user_var.set("alice")
+        screen._handle_login_click()
+        self.assertIn("Phase 4", screen.banner.label.cget("text"))
+        self.assertIn("alice", screen.banner.label.cget("text"))
+
+        # Verify Enter key bindings are configured
+        self.assertTrue(bool(screen.user_entry.bind("<Return>")))
+        self.assertTrue(bool(screen.password_helper.entry.bind("<Return>")))
+
 
 if __name__ == "__main__":
     unittest.main()

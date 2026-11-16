@@ -1,7 +1,6 @@
 """
 Main Application Entry Point.
-Course: CSM 216 - Python Project
-Student: Rounak Prasad
+Login and Signup System.
 
 Initializes the SQLite database and launches the Tkinter desktop GUI.
 """
@@ -12,12 +11,24 @@ from database import init_database
 from ui.app import App
 
 
+def _enable_high_dpi() -> None:
+    """Enables system DPI awareness on Windows for crisp font and hairline rendering."""
+    if sys.platform == "win32":
+        try:
+            import ctypes
+            # PROCESS_SYSTEM_DPI_AWARE = 1
+            ctypes.windll.shcore.SetProcessDpiAwareness(1)
+        except Exception:
+            try:
+                ctypes.windll.user32.SetProcessDPIAware()
+            except Exception:
+                pass
+
+
 def main() -> None:
     """Initializes database schema and starts the desktop application mainloop."""
-    # Ensure database schema is initialized safely and idempotently
+    _enable_high_dpi()
     init_database(DB_PATH)
-
-    # Instantiate and run main application window
     app = App()
     app.mainloop()
 
