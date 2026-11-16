@@ -139,7 +139,7 @@ class LoginScreen(ttk.Frame):
 
     def _handle_login_click(self) -> None:
         """Placeholder action for Login button in Phase 2."""
-        username = self.user_var.get().strip()
+        username = self.user_var.get()
         if not username:
             self.banner.show_info(
                 "UI Foundation Active: Enter credentials in Phase 4."

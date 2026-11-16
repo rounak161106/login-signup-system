@@ -129,21 +129,42 @@ class TestValidators(unittest.TestCase):
 
     def test_fair_password_strength(self) -> None:
         """Verify medium passwords produce Fair label."""
-        score, label, _ = calculate_password_strength("password123")
+        score, label, color = calculate_password_strength("password123")
         self.assertTrue(40 <= score < 65)
         self.assertEqual(label, "Fair")
+        self.assertEqual(color, "#F59E0B")
 
-    def test_good_password_strength(self) -> None:
-        """Verify strong passwords with good diversity produce Good or Strong label."""
-        score, label, _ = calculate_password_strength("PassWord123!")
-        self.assertGreaterEqual(score, 65)
-        self.assertIn(label, ["Good", "Strong"])
+    def test_short_password_with_all_four_classes_not_good_or_strong(self) -> None:
+        """Verify short password with all 4 classes is NOT labeled Good or Strong."""
+        score, label, color = calculate_password_strength("Ab1!")
+        # Length 4 fails mandatory 8-character policy
+        self.assertNotIn(label, ["Good", "Strong"])
+        self.assertEqual(label, "Fair")
+        self.assertEqual(color, "#F59E0B")
+        self.assertTrue(0 <= score <= 100)
 
-    def test_strong_password_strength(self) -> None:
-        """Verify long, highly diverse password achieves Strong label."""
-        score, label, _ = calculate_password_strength("Super#Strong&Password2026!")
+    def test_long_password_missing_required_class_not_good_or_strong(self) -> None:
+        """Verify long password missing a required class (digits) is NOT Good or Strong."""
+        score, label, color = calculate_password_strength("LongPasswordWithoutDigits!")
+        # Missing digit fails mandatory policy
+        self.assertNotIn(label, ["Good", "Strong"])
+        self.assertEqual(label, "Fair")
+        self.assertEqual(color, "#F59E0B")
+        self.assertTrue(0 <= score <= 100)
+
+    def test_valid_password_meeting_minimum_policy(self) -> None:
+        """Verify valid password meeting minimum policy is classified as Good."""
+        score, label, color = calculate_password_strength("ValidPass1!")
+        self.assertEqual(label, "Good")
+        self.assertEqual(color, "#2563EB")
+        self.assertTrue(65 <= score < 85)
+
+    def test_valid_password_classified_as_strong(self) -> None:
+        """Verify long, highly diverse password achieves Strong label and green color."""
+        score, label, color = calculate_password_strength("Super#Strong&Password2026!")
         self.assertGreaterEqual(score, 85)
         self.assertEqual(label, "Strong")
+        self.assertEqual(color, "#16A34A")
 
     def test_score_bounded_between_0_and_100(self) -> None:
         """Verify strength score never exceeds 100 or drops below 0."""

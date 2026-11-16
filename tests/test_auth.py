@@ -203,6 +203,58 @@ class TestAuthRegistration(unittest.TestCase):
             cursor.execute("SELECT COUNT(*) AS cnt FROM users WHERE username = ?;", ("persistent_user",))
             self.assertEqual(cursor.fetchone()["cnt"], 1)
 
+    def test_username_case_is_preserved_in_storage(self) -> None:
+        """Verify the original username case is preserved exactly when stored."""
+        original_username = "RounakPrasad"
+        success, _ = register_user(
+            username=original_username,
+            password="SecurePassword123!",
+            confirm_password="SecurePassword123!",
+            db_path=self.test_db_path,
+            iterations=MIN_PBKDF2_ITERATIONS,
+        )
+        self.assertTrue(success)
+
+        with get_db_connection(self.test_db_path) as conn:
+            cursor = conn.cursor()
+            cursor.execute("SELECT username FROM users WHERE username = ?;", (original_username,))
+            stored = cursor.fetchone()["username"]
+            self.assertEqual(stored, original_username)
+
+    def test_username_with_whitespace_is_rejected_not_silently_trimmed(self) -> None:
+        """Verify usernames with leading/trailing spaces are rejected rather than normalized."""
+        success, msg = register_user(
+            username="  rounak  ",
+            password="SecurePassword123!",
+            confirm_password="SecurePassword123!",
+            db_path=self.test_db_path,
+            iterations=MIN_PBKDF2_ITERATIONS,
+        )
+        self.assertFalse(success)
+        self.assertIn("cannot contain spaces", msg.lower())
+
+    def test_password_with_spaces_is_not_trimmed(self) -> None:
+        """Verify password whitespace is preserved exactly during hashing and verification."""
+        exact_password = "  P@ssw0rd123!  "
+        success, _ = register_user(
+            username="spaced_pass_user",
+            password=exact_password,
+            confirm_password=exact_password,
+            db_path=self.test_db_path,
+            iterations=MIN_PBKDF2_ITERATIONS,
+        )
+        self.assertTrue(success)
+
+        with get_db_connection(self.test_db_path) as conn:
+            cursor = conn.cursor()
+            cursor.execute("SELECT password_hash FROM users WHERE username = ?;", ("spaced_pass_user",))
+            stored_hash = cursor.fetchone()["password_hash"]
+
+            # Exact password with spaces verifies
+            self.assertTrue(verify_password(exact_password, stored_hash))
+            # Trimmed version MUST NOT verify (proves it was not stripped)
+            self.assertFalse(verify_password(exact_password.strip(), stored_hash))
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -216,7 +216,7 @@ class SignupScreen(ttk.Frame):
         """Processes user registration via auth_service."""
         self.banner.clear()
 
-        username = self.user_var.get().strip()
+        username = self.user_var.get()
         password = self.password_helper.get()
         confirm_password = self.confirm_helper.get()
 

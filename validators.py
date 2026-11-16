@@ -115,9 +115,11 @@ def calculate_password_strength(password: str) -> Tuple[int, str, str]:
     - label: 'Weak', 'Fair', 'Good', or 'Strong'.
     - color: Hex color string for UI progress bar and text.
     
-    Scoring criteria:
-    - Length progression (up to 40 points)
-    - Character diversity: Lowercase (+15), Uppercase (+15), Digits (+15), Specials (+15)
+    Policy-Aware Rules:
+    - A password failing mandatory policy requirements is NEVER classified as Good or Strong.
+    - 'Good' requires the password to satisfy all mandatory policy requirements.
+    - 'Strong' requires the password to satisfy all mandatory requirements and reach the strong threshold (score >= 85).
+    - Numeric score is preserved independently for progress bar visualization.
     """
     if not password or not isinstance(password, str):
         return 0, "Weak", COLOR_BORDER
@@ -155,18 +157,25 @@ def calculate_password_strength(password: str) -> Tuple[int, str, str]:
     # Clamp score to 0..100
     score = max(0, min(100, score))
 
-    # 3. Strength label and color mapping
-    if score < 40:
-        label = "Weak"
-        color = COLOR_ERROR
-    elif score < 65:
-        label = "Fair"
-        color = COLOR_FAIR
-    elif score < 85:
-        label = "Good"
-        color = COLOR_GOOD
+    # 3. Check mandatory policy satisfaction
+    meets_policy, _ = validate_password(password)
+
+    # 4. Policy-aware label and color mapping
+    if not meets_policy:
+        # Failing mandatory requirements: capped at Fair
+        if score < 40:
+            label = "Weak"
+            color = COLOR_ERROR
+        else:
+            label = "Fair"
+            color = COLOR_FAIR
     else:
-        label = "Strong"
-        color = COLOR_SUCCESS
+        # Meets all policy requirements: eligible for Good or Strong
+        if score >= 85:
+            label = "Strong"
+            color = COLOR_SUCCESS
+        else:
+            label = "Good"
+            color = COLOR_GOOD
 
     return score, label, color
