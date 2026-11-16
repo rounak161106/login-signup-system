@@ -19,6 +19,8 @@ env/
 .coverage
 htmlcov/
 .pytest_cache/
+screenshots/
+*.png
 
 # OS generated files
 .DS_Store

@@ -1,0 +1,184 @@
+"""
+Automated Unit Tests for Tkinter Desktop GUI and Navigation.
+Course: CSM 216 - Python Project
+Student: Rounak Prasad
+
+Tests:
+- Application window initialization, title, and minimum dimensions.
+- Responsive container configuration and screen routing.
+- Navigation between all 5 screens (Login, Signup, Dashboard, Activity, Settings).
+- Interactive password visibility toggle (Show/Hide).
+- Clean destruction and resource cleanup.
+"""
+
+import unittest
+from config import APP_TITLE, WINDOW_MIN_HEIGHT, WINDOW_MIN_WIDTH
+from ui.app import App
+from ui.components import PasswordEntryHelper
+from ui.screens.activity import ActivityScreen
+from ui.screens.dashboard import DashboardScreen
+from ui.screens.login import LoginScreen
+from ui.screens.settings import SettingsScreen
+from ui.screens.signup import SignupScreen
+
+
+class TestUIFoundation(unittest.TestCase):
+    """Test suite for Tkinter window shell and screen routing."""
+
+    def setUp(self) -> None:
+        """Instantiate App instance for each test."""
+        self.app = App()
+        self.app.update_idletasks()
+
+    def tearDown(self) -> None:
+        """Safely destroy application window after each test."""
+        if self.app:
+            self.app.destroy()
+
+    def test_window_properties(self) -> None:
+        """Verify window title, minimum size, and resizability."""
+        self.assertEqual(self.app.title(), APP_TITLE)
+        min_w, min_h = self.app.minsize()
+        self.assertEqual(min_w, WINDOW_MIN_WIDTH)
+        self.assertEqual(min_h, WINDOW_MIN_HEIGHT)
+        self.assertTrue(self.app.resizable())
+
+    def test_initial_screen_is_login(self) -> None:
+        """Verify the application defaults to LoginScreen on startup."""
+        self.assertIsInstance(self.app.current_screen, LoginScreen)
+
+    def test_navigation_to_signup(self) -> None:
+        """Verify routing from LoginScreen to SignupScreen and back."""
+        # Navigate to Signup
+        self.app.show_screen(SignupScreen)
+        self.app.update_idletasks()
+        self.assertIsInstance(self.app.current_screen, SignupScreen)
+
+        # Navigate back to Login
+        self.app.show_screen(LoginScreen)
+        self.app.update_idletasks()
+        self.assertIsInstance(self.app.current_screen, LoginScreen)
+
+    def test_navigation_full_cycle(self) -> None:
+        """Verify navigating through Dashboard, Activity, Settings, and back to Login."""
+        # Login -> Dashboard
+        self.app.show_screen(DashboardScreen)
+        self.app.update_idletasks()
+        self.assertIsInstance(self.app.current_screen, DashboardScreen)
+
+        # Dashboard -> Activity
+        self.app.show_screen(ActivityScreen)
+        self.app.update_idletasks()
+        self.assertIsInstance(self.app.current_screen, ActivityScreen)
+
+        # Activity -> Dashboard
+        self.app.show_screen(DashboardScreen)
+        self.app.update_idletasks()
+        self.assertIsInstance(self.app.current_screen, DashboardScreen)
+
+        # Dashboard -> Settings
+        self.app.show_screen(SettingsScreen)
+        self.app.update_idletasks()
+        self.assertIsInstance(self.app.current_screen, SettingsScreen)
+
+        # Settings -> Dashboard
+        self.app.show_screen(DashboardScreen)
+        self.app.update_idletasks()
+        self.assertIsInstance(self.app.current_screen, DashboardScreen)
+
+        # Dashboard -> Logout (Login)
+        self.app.show_screen(LoginScreen)
+        self.app.update_idletasks()
+        self.assertIsInstance(self.app.current_screen, LoginScreen)
+
+    def test_password_visibility_toggle(self) -> None:
+        """Verify PasswordEntryHelper toggles between '*' mask and plaintext."""
+        # LoginScreen has a password_helper attached to card_inner
+        login_screen = self.app.current_screen
+        self.assertIsInstance(login_screen, LoginScreen)
+        helper = login_screen.password_helper
+        helper.set("MySecret123!")
+
+        # Initial state: masked
+        self.assertEqual(helper.entry.cget("show"), "*")
+        self.assertEqual(helper.toggle_btn.cget("text"), "Show")
+
+        # First toggle: visible
+        helper.toggle_visibility()
+        self.assertEqual(helper.entry.cget("show"), "")
+        self.assertEqual(helper.toggle_btn.cget("text"), "Hide")
+
+        # Second toggle: masked
+        helper.toggle_visibility()
+        self.assertEqual(helper.entry.cget("show"), "*")
+        self.assertEqual(helper.toggle_btn.cget("text"), "Show")
+
+    def test_window_resizing_behavior(self) -> None:
+        """Verify window responds gracefully to resizing without layout clipping or error."""
+        # Test expanding window
+        self.app.geometry("1024x720")
+        self.app.update_idletasks()
+        self.assertEqual(self.app.container.winfo_ismapped(), 1)
+
+        # Test compacting to minimum dimensions
+        self.app.geometry(f"{WINDOW_MIN_WIDTH}x{WINDOW_MIN_HEIGHT}")
+        self.app.update_idletasks()
+        self.assertEqual(self.app.container.winfo_ismapped(), 1)
+
+    def test_signup_screen_components(self) -> None:
+        """Verify SignupScreen widgets (password fields, strength bar, policy checklist)."""
+        screen = self.app.show_screen(SignupScreen)
+        self.app.update_idletasks()
+        self.assertIsInstance(screen, SignupScreen)
+
+        # Verify entry helpers
+        self.assertIsNotNone(screen.user_entry)
+        self.assertIsNotNone(screen.password_helper)
+        self.assertIsNotNone(screen.confirm_helper)
+
+        # Verify password strength widgets
+        self.assertIsNotNone(screen.strength_status)
+        self.assertIsNotNone(screen.strength_bar)
+
+        # Test confirm password toggle
+        screen.confirm_helper.set("ConfirmSecret!")
+        screen.confirm_helper.toggle_visibility()
+        self.assertEqual(screen.confirm_helper.entry.cget("show"), "")
+        screen.confirm_helper.toggle_visibility()
+        self.assertEqual(screen.confirm_helper.entry.cget("show"), "*")
+
+    def test_dashboard_screen_components(self) -> None:
+        """Verify DashboardScreen components and user session display."""
+        self.app.session["username"] = "TestStudent"
+        screen = self.app.show_screen(DashboardScreen)
+        self.app.update_idletasks()
+        self.assertIsInstance(screen, DashboardScreen)
+        self.assertEqual(screen.username, "TestStudent")
+
+    def test_activity_screen_table_and_empty_state(self) -> None:
+        """Verify ActivityScreen Treeview columns and empty state widget."""
+        screen = self.app.show_screen(ActivityScreen)
+        self.app.update_idletasks()
+        self.assertIsInstance(screen, ActivityScreen)
+
+        # Check treeview columns
+        expected_cols = ("event", "timestamp", "status")
+        self.assertEqual(screen.tree["columns"], expected_cols)
+
+        # Verify empty state frame is mapped in Phase 2
+        self.assertIsNotNone(screen.empty_frame)
+
+    def test_settings_screen_components(self) -> None:
+        """Verify SettingsScreen password change fields and profile information."""
+        screen = self.app.show_screen(SettingsScreen)
+        self.app.update_idletasks()
+        self.assertIsInstance(screen, SettingsScreen)
+
+        self.assertIsNotNone(screen.current_pass_helper)
+        self.assertIsNotNone(screen.new_pass_helper)
+        self.assertIsNotNone(screen.confirm_new_helper)
+        self.assertIsNotNone(screen.banner)
+
+
+if __name__ == "__main__":
+    unittest.main()
