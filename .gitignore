@@ -1,0 +1,25 @@
+# Byte-compiled / optimized / DLL files
+__pycache__/
+*.py[cod]
+*$py.class
+
+# SQLite Database files
+*.db
+*.sqlite3
+data/*.db
+data/app.db
+
+# Environments
+.venv/
+venv/
+ENV/
+env/
+
+# Testing and coverage
+.coverage
+htmlcov/
+.pytest_cache/
+
+# OS generated files
+.DS_Store
+Thumbs.db

@@ -1,0 +1,17 @@
+# Login and Signup System - Requirements
+# Course: CSM 216 - Python Project
+# Student: Rounak Prasad
+#
+# This project is designed strictly using the Python 3 Standard Library.
+# No third-party packages or external pip installations are required.
+#
+# Key standard-library modules used:
+# - tkinter & tkinter.ttk (Desktop Graphical User Interface)
+# - sqlite3 (Relational Database Storage)
+# - hashlib (PBKDF2-HMAC-SHA256 Password Hashing)
+# - secrets (Cryptographically Strong Salt Generation)
+# - hmac (Constant-time digest comparison)
+# - unittest & tempfile (Automated Testing & Isolated DB Fixtures)
+# - contextlib (Safe Connection Lifecycle Context Management)
+# - datetime (UTC Timestamp Management)
+# - pathlib (Cross-Platform Path Resolution)
