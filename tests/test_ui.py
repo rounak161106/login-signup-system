@@ -169,6 +169,37 @@ class TestUIFoundation(unittest.TestCase):
         screen.confirm_helper.toggle_visibility()
         self.assertEqual(screen.confirm_helper.entry.cget("show"), "*")
 
+    def test_signup_strength_live_update(self) -> None:
+        """Verify password strength indicator updates dynamically as text is typed."""
+        screen = self.app.show_screen(SignupScreen)
+        self.app.update_idletasks()
+        self.assertIsInstance(screen, SignupScreen)
+
+        # Typing weak password
+        screen.password_helper.set("weak")
+        self.app.update_idletasks()
+        self.assertIn("Weak", screen.strength_status.cget("text"))
+
+        # Typing strong password
+        screen.password_helper.set("Super#Secure&Pass1234!")
+        self.app.update_idletasks()
+        self.assertIn("Strong", screen.strength_status.cget("text"))
+
+        # Clearing password
+        screen.password_helper.set("")
+        self.app.update_idletasks()
+        self.assertEqual(screen.strength_status.cget("text"), "Enter password")
+
+    def test_login_screen_success_message_display(self) -> None:
+        """Verify LoginScreen displays redirected registration success banner."""
+        screen = self.app.show_screen(
+            LoginScreen,
+            success_message="Account created successfully. Please log in.",
+        )
+        self.app.update_idletasks()
+        self.assertIsInstance(screen, LoginScreen)
+        self.assertIn("Account created successfully", screen.banner.label.cget("text"))
+
     def test_dashboard_screen_components(self) -> None:
         """Verify DashboardScreen components, neutral placeholders, and session display."""
         # When unauthenticated, verify neutral placeholders are displayed

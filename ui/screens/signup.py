@@ -15,6 +15,7 @@ Provides:
 import tkinter as tk
 from tkinter import ttk
 from typing import TYPE_CHECKING
+from auth_service import register_user
 from ui.components import MessageBanner, PasswordEntryHelper, create_card, create_labeled_entry
 from ui.theme import (
     COLOR_BORDER,
@@ -28,6 +29,7 @@ from ui.theme import (
     FONT_SMALL,
     FONT_TITLE,
 )
+from validators import calculate_password_strength
 
 if TYPE_CHECKING:
     from ui.app import App
@@ -120,7 +122,7 @@ class SignupScreen(ttk.Frame):
 
         self.strength_status = ttk.Label(
             strength_header,
-            text="Enter password (Phase 3)",
+            text="Enter password",
             style="CardSubtitle.TLabel",
         )
         self.strength_status.pack(side="right")
@@ -133,6 +135,10 @@ class SignupScreen(ttk.Frame):
             highlightthickness=0,
         )
         self.strength_bar.pack(fill="x", pady=(4, 8))
+        self.strength_bar.bind("<Configure>", lambda e: self._on_password_changed())
+
+        # Real-time listener on password entry
+        self.password_helper.entry_var.trace_add("write", self._on_password_changed)
 
         # 4. Password Policy Checklist Placeholder
         policy_frame = ttk.Frame(card_inner, style="Card.TFrame")
@@ -181,17 +187,70 @@ class SignupScreen(ttk.Frame):
         )
         login_link.pack(side="left")
 
+    def _on_password_changed(self, *args) -> None:
+        """Real-time callback invoked whenever the user modifies the password field."""
+        password = self.password_helper.get()
+
+        if not password:
+            self.strength_status.configure(
+                text="Enter password",
+                foreground=COLOR_TEXT_MUTED,
+            )
+            self.strength_bar.delete("all")
+            return
+
+        score, label, color = calculate_password_strength(password)
+        self.strength_status.configure(text=f"{label} ({score}%)", foreground=color)
+
+        # Redraw colored progress indicator on the canvas
+        self.strength_bar.delete("all")
+        width = self.strength_bar.winfo_width()
+        if width <= 1:
+            width = 300  # Fallback width if canvas is not yet drawn
+        fill_width = max(4, int((score / 100.0) * width))
+        self.strength_bar.create_rectangle(
+            0, 0, fill_width, 6, fill=color, outline=""
+        )
+
     def _handle_signup_click(self) -> None:
-        """Placeholder action for Create Account in Phase 2."""
+        """Processes user registration via auth_service."""
+        self.banner.clear()
+
         username = self.user_var.get().strip()
-        if not username:
-            self.banner.show_info(
-                "UI Foundation Active: Enter registration details in Phase 3."
-            )
-        else:
-            self.banner.show_info(
-                f"Registration UI Ready: User '{username}' will be validated in Phase 3."
-            )
+        password = self.password_helper.get()
+        confirm_password = self.confirm_helper.get()
+
+        # Disable button during processing
+        self.signup_btn.configure(state="disabled")
+        self.update_idletasks()
+
+        try:
+            success, message = register_user(username, password, confirm_password)
+
+            if not success:
+                self.banner.show_error(message)
+                self.signup_btn.configure(state="normal")
+            else:
+                # Clear sensitive entry fields
+                self.user_var.set("")
+                self.password_helper.set("")
+                self.confirm_helper.set("")
+                self.strength_bar.delete("all")
+                self.strength_status.configure(
+                    text="Enter password",
+                    foreground=COLOR_TEXT_MUTED,
+                )
+
+                # Route to Login screen with success message
+                from ui.screens.login import LoginScreen
+                self.app.show_screen(
+                    LoginScreen,
+                    success_message="Account created successfully. Please log in.",
+                )
+        finally:
+            # Re-enable button if still on the Signup screen
+            if self.winfo_exists():
+                self.signup_btn.configure(state="normal")
 
     def _goto_login(self) -> None:
         """Navigates back to the Login screen."""

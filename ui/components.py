@@ -107,7 +107,7 @@ class PasswordEntryHelper:
 
     def get(self) -> str:
         """Returns the current string entered."""
-        return self.entry.get()
+        return self.entry_var.get()
 
     def set(self, value: str) -> None:
         """Sets the string programmatically."""

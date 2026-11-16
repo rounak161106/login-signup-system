@@ -13,7 +13,7 @@ Provides:
 
 import tkinter as tk
 from tkinter import ttk
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Optional
 from ui.components import MessageBanner, PasswordEntryHelper, create_card, create_labeled_entry
 from ui.theme import (
     COLOR_BG,
@@ -34,15 +34,26 @@ if TYPE_CHECKING:
 class LoginScreen(ttk.Frame):
     """Screen 1: User Login interface."""
 
-    def __init__(self, parent: tk.Widget, app: "App", **kwargs):
+    def __init__(
+        self,
+        parent: tk.Widget,
+        app: "App",
+        success_message: Optional[str] = None,
+        **kwargs,
+    ):
         super().__init__(parent, style="TFrame")
         self.app = app
+        self.initial_success_message = success_message
 
         # Configure root grid weights for responsive centering
         self.grid_rowconfigure(0, weight=1)
         self.grid_columnconfigure(0, weight=1)
 
         self._build_ui()
+
+        # Display initial success notification if redirected from registration
+        if self.initial_success_message:
+            self.banner.show_success(self.initial_success_message)
 
     def _build_ui(self) -> None:
         """Constructs the centered card layout and form fields."""
