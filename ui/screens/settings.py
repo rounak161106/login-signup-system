@@ -14,6 +14,7 @@ Provides:
 import tkinter as tk
 from tkinter import ttk
 from typing import TYPE_CHECKING
+from config import MAX_FAILED_ATTEMPTS
 from ui.components import MessageBanner, PasswordEntryHelper, create_card
 from ui.theme import (
     COLOR_BG,
@@ -38,8 +39,9 @@ class SettingsScreen(ttk.Frame):
         super().__init__(parent, style="TFrame")
         self.app = app
 
-        self.username = self.app.session.get("username") or "RounakPrasad"
-        self.created_at = self.app.session.get("created_at") or "2026-11-16 11:30 UTC"
+        raw_username = self.app.session.get("username")
+        self.username = raw_username if raw_username else "—"
+        self.created_at = self.app.session.get("created_at") or "—"
 
         self._build_ui()
 
@@ -98,7 +100,9 @@ class SettingsScreen(ttk.Frame):
         self._create_field_display(info_inner, "Username", self.username)
         self._create_field_display(info_inner, "Account Created", self.created_at)
         self._create_field_display(info_inner, "Encryption", "PBKDF2-HMAC-SHA256")
-        self._create_field_display(info_inner, "Security Protection", "Enabled (Lockout Policy)")
+        self._create_field_display(
+            info_inner, "Security Protection", f"Lockout Policy (Max {MAX_FAILED_ATTEMPTS} attempts)"
+        )
 
         # Log out action inside settings
         logout_btn = ttk.Button(

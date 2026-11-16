@@ -117,27 +117,14 @@ class LoginScreen(ttk.Frame):
         )
         signup_label.pack(side="left", padx=(0, 4))
 
-        signup_link = ttk.Button(
+        self.signup_link = ttk.Button(
             signup_row,
             text="Sign Up",
             style="Ghost.TButton",
             command=self._goto_signup,
             cursor="hand2",
         )
-        signup_link.pack(side="left")
-
-        # Demo navigation shortcut (allows evaluator to preview all screens directly)
-        demo_row = ttk.Frame(center_wrapper, style="TFrame")
-        demo_row.pack(anchor="center", pady=(16, 0))
-
-        demo_btn = ttk.Button(
-            demo_row,
-            text="Preview Dashboard (UI Demo) →",
-            style="Ghost.TButton",
-            command=self._goto_dashboard_demo,
-            cursor="hand2",
-        )
-        demo_btn.pack()
+        self.signup_link.pack(side="left")
 
     def _handle_login_click(self) -> None:
         """Placeholder action for Login button in Phase 2."""
@@ -155,8 +142,3 @@ class LoginScreen(ttk.Frame):
         """Navigates to Signup screen."""
         from ui.screens.signup import SignupScreen
         self.app.show_screen(SignupScreen)
-
-    def _goto_dashboard_demo(self) -> None:
-        """Direct navigation for testing and evaluating dashboard during Phase 2."""
-        from ui.screens.dashboard import DashboardScreen
-        self.app.show_screen(DashboardScreen, demo_mode=True)

@@ -14,6 +14,7 @@ Provides:
 import tkinter as tk
 from tkinter import ttk
 from typing import TYPE_CHECKING
+from config import LOCKOUT_DURATION_MINUTES, MAX_FAILED_ATTEMPTS
 from ui.components import create_card
 from ui.theme import (
     COLOR_BG,
@@ -36,17 +37,28 @@ if TYPE_CHECKING:
 class DashboardScreen(ttk.Frame):
     """Screen 3: User Dashboard interface."""
 
-    def __init__(self, parent: tk.Widget, app: "App", demo_mode: bool = False, **kwargs):
+    def __init__(self, parent: tk.Widget, app: "App", **kwargs):
         super().__init__(parent, style="TFrame")
         self.app = app
-        self.demo_mode = demo_mode
 
-        # Fallback values if real session is not yet populated
-        self.username = self.app.session.get("username") or "RounakPrasad"
-        self.created_at = self.app.session.get("created_at") or "2026-11-16 11:30 UTC"
-        self.prev_login = (
-            self.app.session.get("previous_login_at") or "First login session (None)"
-        )
+        # Session data or neutral placeholders
+        raw_username = self.app.session.get("username")
+        self.has_session = bool(raw_username)
+        self.username = raw_username if raw_username else "—"
+        self.created_at = self.app.session.get("created_at") or "—"
+        self.prev_login = self.app.session.get("previous_login_at") or "—"
+
+        # Account status (only genuine if authenticated session provides it)
+        is_active = self.app.session.get("is_active")
+        if is_active is not None:
+            self.account_status = "Active" if is_active else "Locked / Inactive"
+        else:
+            self.account_status = "—"
+
+        # Security metrics from session or neutral placeholders
+        failed_count = self.app.session.get("failed_attempts")
+        self.failed_attempts_str = str(failed_count) if failed_count is not None else "—"
+        self.recent_event = self.app.session.get("recent_event") or "—"
 
         self._build_ui()
 
@@ -72,9 +84,10 @@ class DashboardScreen(ttk.Frame):
         right_actions = ttk.Frame(top_bar, style="TFrame")
         right_actions.pack(side="right")
 
+        badge_text = f"👤 {self.username}" if self.has_session else "👤 Guest"
         user_badge = ttk.Label(
             right_actions,
-            text=f"👤 {self.username}",
+            text=badge_text,
             font=FONT_LABEL,
             foreground=COLOR_PRIMARY,
         )
@@ -93,9 +106,14 @@ class DashboardScreen(ttk.Frame):
         header_frame = ttk.Frame(container, style="TFrame")
         header_frame.pack(fill="x", pady=(0, 20))
 
+        welcome_text = (
+            f"Welcome back, {self.username}!"
+            if self.has_session
+            else "Welcome to Dashboard"
+        )
         welcome_title = ttk.Label(
             header_frame,
-            text=f"Welcome back, {self.username}!",
+            text=welcome_text,
             style="Title.TLabel",
         )
         welcome_title.pack(anchor="w")
@@ -125,7 +143,7 @@ class DashboardScreen(ttk.Frame):
         acc_title.pack(anchor="w", pady=(0, 12))
 
         self._create_info_row(left_inner, "Username:", self.username)
-        self._create_info_row(left_inner, "Account Status:", "Active & Protected")
+        self._create_info_row(left_inner, "Account Status:", self.account_status)
         self._create_info_row(left_inner, "Account Created:", self.created_at)
         self._create_info_row(left_inner, "Previous Login:", self.prev_login)
 
@@ -150,10 +168,11 @@ class DashboardScreen(ttk.Frame):
         )
         sec_title.pack(anchor="w", pady=(0, 12))
 
-        self._create_info_row(right_inner, "Lockout Policy:", "Max 5 Attempts (5 min lock)")
+        policy_str = f"Max {MAX_FAILED_ATTEMPTS} Attempts ({LOCKOUT_DURATION_MINUTES} min lock)"
+        self._create_info_row(right_inner, "Lockout Policy:", policy_str)
         self._create_info_row(right_inner, "Password Encryption:", "PBKDF2-HMAC-SHA256 (600k)")
-        self._create_info_row(right_inner, "Failed Attempts:", "0 consecutive failures")
-        self._create_info_row(right_inner, "Recent Event:", "Security monitoring active")
+        self._create_info_row(right_inner, "Failed Attempts:", self.failed_attempts_str)
+        self._create_info_row(right_inner, "Recent Activity:", self.recent_event)
 
         # Quick activity button
         activity_btn = ttk.Button(

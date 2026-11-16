@@ -47,6 +47,28 @@ class TestUIFoundation(unittest.TestCase):
         """Verify the application defaults to LoginScreen on startup."""
         self.assertIsInstance(self.app.current_screen, LoginScreen)
 
+    def test_login_screen_has_no_demo_shortcut(self) -> None:
+        """Verify the demo dashboard bypass shortcut is absent from LoginScreen."""
+        login_screen = self.app.current_screen
+        self.assertIsInstance(login_screen, LoginScreen)
+        # Verify demo navigation method is completely removed
+        self.assertFalse(hasattr(login_screen, "_goto_dashboard_demo"))
+
+        # Verify no button contains demo bypass text
+        def find_buttons(widget):
+            buttons = []
+            for child in widget.winfo_children():
+                from tkinter import Button, ttk
+                if isinstance(child, (ttk.Button, Button)):
+                    buttons.append(child.cget("text"))
+                buttons.extend(find_buttons(child))
+            return buttons
+
+        button_texts = find_buttons(login_screen)
+        for text in button_texts:
+            self.assertNotIn("Preview Dashboard", text)
+            self.assertNotIn("UI Demo", text)
+
     def test_navigation_to_signup(self) -> None:
         """Verify routing from LoginScreen to SignupScreen and back."""
         # Navigate to Signup
@@ -148,12 +170,23 @@ class TestUIFoundation(unittest.TestCase):
         self.assertEqual(screen.confirm_helper.entry.cget("show"), "*")
 
     def test_dashboard_screen_components(self) -> None:
-        """Verify DashboardScreen components and user session display."""
-        self.app.session["username"] = "TestStudent"
+        """Verify DashboardScreen components, neutral placeholders, and session display."""
+        # When unauthenticated, verify neutral placeholders are displayed
+        self.app.session["username"] = None
+        self.app.session["is_active"] = None
         screen = self.app.show_screen(DashboardScreen)
         self.app.update_idletasks()
         self.assertIsInstance(screen, DashboardScreen)
-        self.assertEqual(screen.username, "TestStudent")
+        self.assertEqual(screen.username, "—")
+        self.assertEqual(screen.account_status, "—")
+
+        # When session is populated, verify user-specific details are displayed
+        self.app.session["username"] = "TestStudent"
+        self.app.session["is_active"] = 1
+        screen_auth = self.app.show_screen(DashboardScreen)
+        self.app.update_idletasks()
+        self.assertEqual(screen_auth.username, "TestStudent")
+        self.assertEqual(screen_auth.account_status, "Active")
 
     def test_activity_screen_table_and_empty_state(self) -> None:
         """Verify ActivityScreen Treeview columns and empty state widget."""
