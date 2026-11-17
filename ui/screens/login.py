@@ -389,14 +389,55 @@ class LoginScreen(ttk.Frame):
         )
 
     def _handle_login_click(self) -> None:
-        """Placeholder action for Login button prior to Phase 4."""
+        """Authenticates user credentials against the SQLite database."""
+        if str(self.login_btn.cget("state")) == "disabled":
+            return
+
         username = self.user_var.get().strip()
-        if not username:
-            self.banner.show_info("Please enter your username to continue.")
-        else:
-            self.banner.show_info(
-                f"Ready for Phase 4: Authentication will verify '{username}'."
+        password = self.password_helper.get()
+
+        if not username or not password:
+            self.banner.show_error("Username and password are required.")
+            if not username:
+                self.user_entry.focus_set()
+            else:
+                self.password_helper.entry.focus_set()
+            return
+
+        # Prevent concurrent double submission
+        self.login_btn.configure(state="disabled")
+        self.update_idletasks()
+
+        try:
+            from auth_service import authenticate_user
+            success, message, user_data, failure_reason = authenticate_user(
+                username, password, db_path=getattr(self.app, "db_path", None)
             )
+
+            if success and user_data:
+                # Establish authenticated session
+                self.app.session = {
+                    "user_id": user_data["user_id"],
+                    "username": user_data["username"],
+                    "created_at": user_data["created_at"],
+                    "previous_login_at": user_data["previous_login_at"],
+                    "is_active": user_data["is_active"],
+                    "session_started_at": user_data.get("session_started_at"),
+                }
+                # Clear sensitive credentials from memory/widgets
+                self.password_helper.clear()
+                self.user_var.set("")
+
+                from ui.screens.dashboard import DashboardScreen
+                self.app.show_screen(DashboardScreen)
+            else:
+                # Authentication failed: clear password field for security
+                self.password_helper.clear()
+                self.banner.show_error(message)
+                self.password_helper.entry.focus_set()
+        finally:
+            if self.winfo_exists():
+                self.login_btn.configure(state="normal")
 
     def _goto_signup(self) -> None:
         """Navigates to Signup screen."""

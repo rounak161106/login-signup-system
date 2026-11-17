@@ -51,37 +51,69 @@ class DashboardScreen(ttk.Frame):
         super().__init__(parent, style="TFrame")
         self.app = app
 
-        # 1. Session data extraction with neutral placeholders
-        raw_username = self.app.session.get("username")
-        self.has_session = bool(raw_username)
-        self.username = raw_username if raw_username else "—"
+        # 1. Session data extraction and live profile synchronization
+        user_id = self.app.session.get("user_id")
+        self.has_session = bool(user_id or self.app.session.get("username"))
 
+        raw_username = self.app.session.get("username")
         raw_created = self.app.session.get("created_at")
+        is_active = self.app.session.get("is_active")
+        failed_count = self.app.session.get("failed_attempts", 0 if self.has_session else None)
+
+        # Retrieve live profile and recent activity from service layer if user_id is present
+        if user_id:
+            try:
+                from auth_service import get_user_profile
+                from activity_service import get_user_activity
+                db_p = getattr(self.app, "db_path", None)
+                profile = get_user_profile(user_id, db_path=db_p)
+                if profile:
+                    raw_username = profile["username"]
+                    raw_created = profile["created_at"]
+                    is_active = profile["is_active"]
+                    failed_count = profile["failed_attempts"]
+                activities = get_user_activity(user_id, limit=1, db_path=db_p)
+                if activities:
+                    self.recent_event = activities[0]["description"]
+                    self.recent_event_time = activities[0]["occurred_at_local"]
+                else:
+                    self.recent_event = "—"
+                    self.recent_event_time = "—"
+            except Exception:
+                self.recent_event = self.app.session.get("recent_event") or "—"
+                raw_recent_time = self.app.session.get("recent_event_time")
+                self.recent_event_time = format_local_timestamp(raw_recent_time) if raw_recent_time else "—"
+        else:
+            self.recent_event = self.app.session.get("recent_event") or "—"
+            raw_recent_time = self.app.session.get("recent_event_time")
+            self.recent_event_time = format_local_timestamp(raw_recent_time) if raw_recent_time else "—"
+
+        self.username = raw_username if raw_username else "—"
         self.created_at = format_local_timestamp(raw_created) if raw_created else "—"
 
+        # Previous login handling: "No previous sign-in" for first login, else formatted timestamp
         raw_prev_login = self.app.session.get("previous_login_at")
-        self.prev_login = format_local_timestamp(raw_prev_login) if raw_prev_login else "—"
+        if self.has_session:
+            if raw_prev_login and raw_prev_login != "—":
+                self.prev_login = format_local_timestamp(raw_prev_login)
+            else:
+                self.prev_login = "No previous sign-in"
+        else:
+            self.prev_login = "—"
 
         # Account status (genuine session data or neutral placeholder)
-        is_active = self.app.session.get("is_active")
         if is_active is not None:
-            self.account_status = "Active" if is_active else "Locked / Inactive"
-            self.status_color = COLOR_SEMANTIC_GREEN if is_active else COLOR_SEMANTIC_RED
+            self.account_status = "Active" if is_active == 1 else "Locked / Inactive"
+            self.status_color = COLOR_SEMANTIC_GREEN if is_active == 1 else COLOR_SEMANTIC_RED
         else:
             self.account_status = "—"
             self.status_color = COLOR_SLATE_MUTED
 
-        # Failed attempt count and lockout status
-        failed_count = self.app.session.get("failed_attempts")
+        # Failed attempt count
         if failed_count is not None:
             self.failed_attempts_str = f"{failed_count} recorded"
         else:
             self.failed_attempts_str = "—"
-
-        # Recent activity description
-        self.recent_event = self.app.session.get("recent_event") or "—"
-        raw_recent_time = self.app.session.get("recent_event_time")
-        self.recent_event_time = format_local_timestamp(raw_recent_time) if raw_recent_time else "—"
 
         self._build_ui()
 
@@ -349,11 +381,6 @@ class DashboardScreen(ttk.Frame):
 
     def _handle_logout(self) -> None:
         """Logs out user and routes back to Login screen."""
-        self.app.session = {
-            "user_id": None,
-            "username": None,
-            "previous_login_at": None,
-            "session_started_at": None,
-        }
+        self.app.clear_session()
         from ui.screens.login import LoginScreen
         self.app.show_screen(LoginScreen)

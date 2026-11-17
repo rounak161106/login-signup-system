@@ -42,6 +42,7 @@ HASH_LENGTH_BYTES: int = 32  # 256-bit derived digest from SHA-256
 # =====================================================================
 MAX_FAILED_ATTEMPTS: int = 5
 LOCKOUT_DURATION_MINUTES: int = 5
+LOCKOUT_DURATION_SECONDS: int = 300  # 5 minutes in seconds
 
 # =====================================================================
 # USER INPUT CONSTRAINTS

@@ -248,6 +248,10 @@ class PasswordEntryHelper:
         """Sets password value programmatically."""
         self.entry_var.set(value)
 
+    def clear(self) -> None:
+        """Clears password entry value."""
+        self.entry_var.set("")
+
 
 class MessageBanner:
     """

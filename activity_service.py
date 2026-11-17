@@ -9,6 +9,7 @@ Supported Canonical Event Types:
 - PASSWORD_CHANGED: User password was updated.
 """
 
+import sqlite3
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Union
@@ -73,16 +74,18 @@ def record_activity(
     user_id: int,
     event_type: str,
     db_path: Union[str, Path] = DB_PATH,
+    conn: Optional[sqlite3.Connection] = None,
 ) -> None:
     """
     Records a security event in the login_activity table with current UTC timestamp.
+    Accepts an optional active connection for transactional execution.
     """
     if event_type not in SUPPORTED_EVENTS:
         event_type = f"CUSTOM_{event_type}"
 
     now_utc = datetime.now(timezone.utc).isoformat()
 
-    with get_db_connection(db_path) as conn:
+    if conn is not None:
         cursor = conn.cursor()
         cursor.execute(
             """
@@ -91,6 +94,16 @@ def record_activity(
             """,
             (user_id, event_type, now_utc),
         )
+    else:
+        with get_db_connection(db_path) as active_conn:
+            cursor = active_conn.cursor()
+            cursor.execute(
+                """
+                INSERT INTO login_activity (user_id, event_type, occurred_at)
+                VALUES (?, ?, ?);
+                """,
+                (user_id, event_type, now_utc),
+            )
 
 
 def get_user_activity(

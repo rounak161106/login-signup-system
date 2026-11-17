@@ -83,7 +83,30 @@ class TestUIFoundation(unittest.TestCase):
         self.assertIsInstance(self.app.current_screen, LoginScreen)
 
     def test_navigation_full_cycle(self) -> None:
-        """Verify navigating through Dashboard, Activity, Settings, and back to Login."""
+        """Verify navigation guard blocks unauthenticated access and allows authenticated cycle."""
+        # Unauthenticated: protected screens redirect to LoginScreen
+        self.app.clear_session()
+        self.app.show_screen(DashboardScreen)
+        self.app.update_idletasks()
+        self.assertIsInstance(self.app.current_screen, LoginScreen)
+
+        self.app.show_screen(ActivityScreen)
+        self.app.update_idletasks()
+        self.assertIsInstance(self.app.current_screen, LoginScreen)
+
+        self.app.show_screen(SettingsScreen)
+        self.app.update_idletasks()
+        self.assertIsInstance(self.app.current_screen, LoginScreen)
+
+        # Authenticated: full navigation cycle operates smoothly
+        self.app.session = {
+            "user_id": 1,
+            "username": "alex",
+            "created_at": "2026-11-16T10:00:00Z",
+            "previous_login_at": None,
+            "is_active": 1,
+            "session_started_at": "2026-11-16T10:00:00Z",
+        }
         # Login -> Dashboard
         self.app.show_screen(DashboardScreen)
         self.app.update_idletasks()
@@ -108,6 +131,12 @@ class TestUIFoundation(unittest.TestCase):
         self.app.show_screen(DashboardScreen)
         self.app.update_idletasks()
         self.assertIsInstance(self.app.current_screen, DashboardScreen)
+
+        # Logout clears session and redirects to LoginScreen
+        self.app.current_screen._handle_logout()
+        self.app.update_idletasks()
+        self.assertIsInstance(self.app.current_screen, LoginScreen)
+        self.assertFalse(self.app.is_authenticated())
 
         # Dashboard -> Logout (Login)
         self.app.show_screen(LoginScreen)
@@ -374,51 +403,46 @@ class TestUIFoundation(unittest.TestCase):
         self.assertIn("Account created successfully", screen.banner.label.cget("text"))
 
     def test_dashboard_screen_components(self) -> None:
-        """Verify DashboardScreen components, neutral placeholders, session display, and no academic branding."""
-        # 1. Unauthenticated session: verify neutral placeholders
-        self.app.session = {
-            "user_id": None,
-            "username": None,
-            "is_active": None,
-            "created_at": None,
-            "previous_login_at": None,
-            "failed_attempts": None,
-            "recent_event": None,
-        }
-        screen = self.app.show_screen(DashboardScreen)
+        """Verify DashboardScreen components, navigation guard, placeholders, and populated session."""
+        # 1. Unauthenticated session: redirects to LoginScreen
+        self.app.clear_session()
+        screen_unauth = self.app.show_screen(DashboardScreen)
         self.app.update_idletasks()
-        self.assertIsInstance(screen, DashboardScreen)
-        self.assertEqual(screen.username, "—")
-        self.assertEqual(screen.account_status, "—")
-        self.assertEqual(screen.failed_attempts_str, "—")
-        self.assertEqual(screen.recent_event, "—")
+        self.assertIsInstance(screen_unauth, LoginScreen)
 
-        # 2. Authenticated session: verify populated state
-        self.app.session["user_id"] = 42
-        self.app.session["username"] = "alex_hunter"
-        self.app.session["is_active"] = 1
-        self.app.session["created_at"] = "2026-11-16T10:00:00Z"
-        self.app.session["previous_login_at"] = "2026-11-16T14:30:00Z"
-        self.app.session["failed_attempts"] = 0
-        self.app.session["recent_event"] = "LOGIN_SUCCESS"
-        self.app.session["recent_event_time"] = "2026-11-16T14:30:00Z"
-
+        # 2. Authenticated first-time session (previous_login_at is None): verify "No previous sign-in"
+        self.app.session = {
+            "user_id": 42,
+            "username": "alex_hunter",
+            "is_active": 1,
+            "created_at": "2026-11-16T10:00:00Z",
+            "previous_login_at": None,
+            "failed_attempts": 0,
+            "recent_event": "LOGIN_SUCCESS",
+            "recent_event_time": "2026-11-16T14:30:00Z",
+        }
         screen_auth = self.app.show_screen(DashboardScreen)
         self.app.update_idletasks()
+        self.assertIsInstance(screen_auth, DashboardScreen)
         self.assertEqual(screen_auth.username, "alex_hunter")
         self.assertEqual(screen_auth.account_status, "Active")
         self.assertEqual(screen_auth.failed_attempts_str, "0 recorded")
-        self.assertEqual(screen_auth.recent_event, "LOGIN_SUCCESS")
-        self.assertNotEqual(screen_auth.created_at, "—")
-        self.assertNotEqual(screen_auth.prev_login, "—")
+        self.assertEqual(screen_auth.prev_login, "No previous sign-in")
 
-        # 3. Inactive/locked account status
+        # 3. Subsequent session with previous login: verify formatted timestamp
+        self.app.session["previous_login_at"] = "2026-11-16T14:30:00Z"
+        screen_subsequent = self.app.show_screen(DashboardScreen)
+        self.app.update_idletasks()
+        self.assertNotEqual(screen_subsequent.prev_login, "No previous sign-in")
+        self.assertNotEqual(screen_subsequent.prev_login, "—")
+
+        # 4. Inactive/locked account status
         self.app.session["is_active"] = 0
         screen_locked = self.app.show_screen(DashboardScreen)
         self.app.update_idletasks()
         self.assertEqual(screen_locked.account_status, "Locked / Inactive")
 
-        # 4. Verify no academic branding or internal crypto telemetry in UI text
+        # 5. Verify no academic branding or internal crypto telemetry in UI text
         def get_all_text(widget):
             texts = []
             for child in widget.winfo_children():
@@ -441,8 +465,14 @@ class TestUIFoundation(unittest.TestCase):
 
     def test_activity_screen_table_and_empty_state(self) -> None:
         """Verify ActivityScreen Treeview columns, empty state, row population, and timestamp formatting."""
-        # Unauthenticated session -> empty state
-        self.app.session = {"user_id": None, "username": None}
+        # 1. Unauthenticated session redirects to LoginScreen
+        self.app.clear_session()
+        screen_unauth = self.app.show_screen(ActivityScreen)
+        self.app.update_idletasks()
+        self.assertIsInstance(screen_unauth, LoginScreen)
+
+        # 2. Authenticated session with no records -> empty state
+        self.app.session = {"user_id": 99999, "username": "audit_tester", "is_active": 1}
         screen = self.app.show_screen(ActivityScreen)
         self.app.update_idletasks()
         self.assertIsInstance(screen, ActivityScreen)
@@ -525,9 +555,19 @@ class TestUIFoundation(unittest.TestCase):
 
     def test_settings_screen_components(self) -> None:
         """Verify SettingsScreen password change fields, toggles, strength meter, and validation presentation."""
-        self.app.session["username"] = "alex_hunter"
-        self.app.session["is_active"] = 1
-        self.app.session["created_at"] = "2026-11-16T10:00:00Z"
+        # 1. Unauthenticated session redirects to LoginScreen
+        self.app.clear_session()
+        screen_unauth = self.app.show_screen(SettingsScreen)
+        self.app.update_idletasks()
+        self.assertIsInstance(screen_unauth, LoginScreen)
+
+        # 2. Authenticated session
+        self.app.session = {
+            "user_id": 42,
+            "username": "alex_hunter",
+            "is_active": 1,
+            "created_at": "2026-11-16T10:00:00Z",
+        }
 
         screen = self.app.show_screen(SettingsScreen)
         self.app.update_idletasks()
@@ -600,11 +640,12 @@ class TestUIFoundation(unittest.TestCase):
         screen._handle_update_password()
         self.assertIn("Passwords do not match", screen.banner.label.cget("text"))
 
-        # Valid input -> Transparent milestone notice (no fake success!)
+        # Valid format executes real credential check against database
         screen.confirm_new_helper.set("ValidPass123!")
+        screen.current_pass_helper.set("WrongCurrentPass123!")
         screen._handle_update_password()
-        self.assertIn("Phase 4", screen.banner.label.cget("text"))
-        self.assertNotIn("Password successfully changed", screen.banner.label.cget("text"))
+        banner_text = screen.banner.label.cget("text").lower()
+        self.assertTrue("incorrect" in banner_text or "not found" in banner_text)
 
     def test_login_screen_split_pane_structure(self) -> None:
         """Verify LoginScreen uses 40/60 asymmetric grid column weights."""
@@ -659,24 +700,112 @@ class TestUIFoundation(unittest.TestCase):
         self.assertEqual(banner.label.cget("text"), "")
 
     def test_login_screen_actions_and_keyboard_nav(self) -> None:
-        """Verify LoginScreen placeholder action and Enter key event bindings."""
+        """Verify LoginScreen credential verification and Enter key event bindings."""
         screen = self.app.show_screen(LoginScreen)
         self.app.update_idletasks()
         self.assertIsInstance(screen, LoginScreen)
 
-        # Empty username click
+        # Empty credentials
         screen._handle_login_click()
-        self.assertIn("Please enter your username", screen.banner.label.cget("text"))
+        self.assertIn("Username and password are required", screen.banner.label.cget("text"))
 
-        # Populated username click
+        # Populated username only
         screen.user_var.set("alice")
         screen._handle_login_click()
-        self.assertIn("Phase 4", screen.banner.label.cget("text"))
-        self.assertIn("alice", screen.banner.label.cget("text"))
+        self.assertIn("Username and password are required", screen.banner.label.cget("text"))
+
+        # Invalid credentials submission
+        screen.password_helper.set("WrongPassword123!")
+        screen._handle_login_click()
+        self.assertIn("Invalid username or password", screen.banner.label.cget("text"))
 
         # Verify Enter key bindings are configured
         self.assertTrue(bool(screen.user_entry.bind("<Return>")))
         self.assertTrue(bool(screen.password_helper.entry.bind("<Return>")))
+
+    def test_session_management_and_security(self) -> None:
+        """Verify App session helper methods and exclusion of sensitive cryptographic secrets."""
+        self.app.clear_session()
+        self.assertFalse(self.app.is_authenticated())
+        self.assertIsNone(self.app.session.get("user_id"))
+
+        # Populate session
+        self.app.session["user_id"] = 101
+        self.app.session["username"] = "SessionTestUser"
+        self.assertTrue(self.app.is_authenticated())
+
+        # Verify no sensitive fields in session dictionary
+        self.assertNotIn("password", self.app.session)
+        self.assertNotIn("password_hash", self.app.session)
+        self.assertNotIn("salt", self.app.session)
+
+        # Clear session
+        self.app.clear_session()
+        self.assertFalse(self.app.is_authenticated())
+        self.assertIsNone(self.app.session.get("user_id"))
+
+    def test_login_screen_end_to_end_submission(self) -> None:
+        """Verify complete LoginScreen submission workflow transitions to DashboardScreen."""
+        import uuid
+        from auth_service import register_user
+        from config import MIN_PBKDF2_ITERATIONS
+        test_user = f"log_{uuid.uuid4().hex[:10]}"
+        test_pass = "SecurePass123!"
+        register_user(test_user, test_pass, test_pass, iterations=MIN_PBKDF2_ITERATIONS)
+
+        self.app.clear_session()
+        screen = self.app.show_screen(LoginScreen)
+        self.app.update_idletasks()
+
+        screen.user_var.set(test_user)
+        screen.password_helper.set(test_pass)
+        screen._handle_login_click()
+        self.app.update_idletasks()
+
+        # Transition to DashboardScreen
+        self.assertIsInstance(self.app.current_screen, DashboardScreen)
+        self.assertTrue(self.app.is_authenticated())
+        self.assertEqual(self.app.session.get("username"), test_user)
+        self.assertNotIn("password", self.app.session)
+
+    def test_settings_password_change_end_to_end(self) -> None:
+        """Verify password update via SettingsScreen updates database and shows genuine success banner."""
+        import uuid
+        from auth_service import authenticate_user, register_user
+        from config import MIN_PBKDF2_ITERATIONS
+        user_name = f"pwd_{uuid.uuid4().hex[:10]}"
+        old_pwd = "InitialPass123!"
+        new_pwd = "UpdatedPassword99!"
+        register_user(user_name, old_pwd, old_pwd, iterations=MIN_PBKDF2_ITERATIONS)
+
+        # Authenticate user to obtain user_id
+        _, _, user_data, _ = authenticate_user(user_name, old_pwd)
+        self.app.session = {
+            "user_id": user_data["user_id"],
+            "username": user_data["username"],
+            "created_at": user_data["created_at"],
+            "previous_login_at": user_data["previous_login_at"],
+            "is_active": user_data["is_active"],
+            "session_started_at": "2026-11-17T10:00:00Z",
+        }
+
+        screen = self.app.show_screen(SettingsScreen)
+        self.app.update_idletasks()
+        self.assertIsInstance(screen, SettingsScreen)
+
+        # Enter password change details
+        screen.current_pass_helper.set(old_pwd)
+        screen.new_pass_helper.set(new_pwd)
+        screen.confirm_new_helper.set(new_pwd)
+        screen._handle_update_password()
+        self.app.update_idletasks()
+
+        # Banner displays genuine success
+        self.assertIn("Password updated successfully", screen.banner.label.cget("text"))
+        # Fields are cleared
+        self.assertEqual(screen.current_pass_helper.get(), "")
+        self.assertEqual(screen.new_pass_helper.get(), "")
+        self.assertEqual(screen.confirm_new_helper.get(), "")
 
 
 if __name__ == "__main__":

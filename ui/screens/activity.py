@@ -62,7 +62,9 @@ class ActivityScreen(ttk.Frame):
         # Query database if authenticated user exists, otherwise display clean empty state
         if self.user_id:
             try:
-                records = get_user_activity(self.user_id)
+                records = get_user_activity(
+                    self.user_id, db_path=getattr(self.app, "db_path", None)
+                )
                 self.populate_records(records)
             except Exception:
                 self.populate_records([])
@@ -271,11 +273,6 @@ class ActivityScreen(ttk.Frame):
 
     def _handle_logout(self) -> None:
         """Logs out user and routes back to Login screen."""
-        self.app.session = {
-            "user_id": None,
-            "username": None,
-            "previous_login_at": None,
-            "session_started_at": None,
-        }
+        self.app.clear_session()
         from ui.screens.login import LoginScreen
         self.app.show_screen(LoginScreen)

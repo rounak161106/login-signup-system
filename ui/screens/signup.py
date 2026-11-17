@@ -616,7 +616,12 @@ class SignupScreen(ttk.Frame):
         self.update_idletasks()
 
         try:
-            success, message = register_user(username, password, confirm_password)
+            success, message = register_user(
+                username,
+                password,
+                confirm_password,
+                db_path=getattr(self.app, "db_path", None),
+            )
 
             if not success:
                 self.banner.show_error(message)

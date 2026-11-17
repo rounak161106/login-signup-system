@@ -178,7 +178,7 @@ class SettingsScreen(ttk.Frame):
             has_status_dot=(self.account_status != "—"),
         )
         create_key_value_row(profile_inner, "Member Since", self.created_at)
-        create_key_value_row(profile_inner, "Storage Mode", "Local Encrypted Database")
+        create_key_value_row(profile_inner, "Storage Mode", "Local SQLite Storage")
         create_key_value_row(
             profile_inner,
             "Protection Policy",
@@ -418,11 +418,13 @@ class SettingsScreen(ttk.Frame):
 
     def _handle_update_password(self) -> None:
         """
-        Validates the password change form and displays genuine client validation.
-        Per Section 6 of requirements:
-        The actual password-change service is part of the upcoming authentication phase.
-        Validates input fields without fabricating fake success notifications.
+        Validates the password change form and executes change_password service.
         """
+        user_id = self.app.session.get("user_id")
+        if not user_id:
+            self.banner.show_error("No active user session found.")
+            return
+
         current_pwd = self.current_pass_helper.get()
         new_pwd = self.new_pass_helper.get()
         confirm_pwd = self.confirm_new_helper.get()
@@ -437,6 +439,11 @@ class SettingsScreen(ttk.Frame):
             self.new_pass_helper.entry.focus_set()
             return
 
+        if new_pwd != confirm_pwd:
+            self.banner.show_error("Passwords do not match.")
+            self.confirm_new_helper.entry.focus_set()
+            return
+
         # Check policy via single source of truth in validators.py
         is_valid, missing_rules = validate_password(new_pwd)
         if not is_valid:
@@ -448,16 +455,34 @@ class SettingsScreen(ttk.Frame):
             self.new_pass_helper.entry.focus_set()
             return
 
-        if new_pwd != confirm_pwd:
-            self.banner.show_error("Passwords do not match.")
-            self.confirm_new_helper.entry.focus_set()
-            return
+        # Prevent concurrent double submission
+        self.update_btn.configure(state="disabled")
+        self.update_idletasks()
 
-        # When input is structurally valid, provide a transparent message indicating
-        # the service will connect in the upcoming authentication milestone.
-        self.banner.show_info(
-            "Validation successful. Credential update service will connect in Phase 4."
-        )
+        try:
+            from auth_service import change_password
+            success, msg = change_password(
+                user_id,
+                current_pwd,
+                new_pwd,
+                confirm_pwd,
+                db_path=getattr(self.app, "db_path", None),
+            )
+            if success:
+                self.banner.show_success(msg)
+                # Clear input fields
+                self.current_pass_helper.clear()
+                self.new_pass_helper.clear()
+                self.confirm_new_helper.clear()
+            else:
+                self.banner.show_error(msg)
+                if "current password" in msg.lower():
+                    self.current_pass_helper.entry.focus_set()
+                else:
+                    self.new_pass_helper.entry.focus_set()
+        finally:
+            if self.winfo_exists():
+                self.update_btn.configure(state="normal")
 
     def _goto_dashboard(self) -> None:
         """Navigates back to Dashboard screen."""
@@ -471,11 +496,6 @@ class SettingsScreen(ttk.Frame):
 
     def _handle_logout(self) -> None:
         """Logs out and routes back to Login screen."""
-        self.app.session = {
-            "user_id": None,
-            "username": None,
-            "previous_login_at": None,
-            "session_started_at": None,
-        }
+        self.app.clear_session()
         from ui.screens.login import LoginScreen
         self.app.show_screen(LoginScreen)
