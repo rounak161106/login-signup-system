@@ -470,7 +470,7 @@ class SettingsScreen(ttk.Frame):
             )
             if success:
                 self.banner.show_success(msg)
-                # Clear input fields
+                # Clear GUI input fields and discard variable references
                 self.current_pass_helper.clear()
                 self.new_pass_helper.clear()
                 self.confirm_new_helper.clear()

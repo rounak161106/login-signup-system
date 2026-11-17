@@ -249,7 +249,11 @@ class PasswordEntryHelper:
         self.entry_var.set(value)
 
     def clear(self) -> None:
-        """Clears password entry value."""
+        """
+        Clears the widget entry text and resets the associated StringVar.
+        Note: This clears GUI widget text and releases references, but in CPython
+        immutable string objects cannot be explicitly zeroized in memory buffers.
+        """
         self.entry_var.set("")
 
 

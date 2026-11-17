@@ -31,6 +31,13 @@ from database import get_db_connection
 from security import hash_password, verify_password
 from validators import validate_password, validate_username
 
+# Precomputed dummy PBKDF2-HMAC-SHA256 record using production parameters (600,000 iterations).
+# Used to mitigate username enumeration side-channels by performing a dummy verification
+# when an unknown username is supplied, rather than returning immediately.
+DUMMY_PASSWORD_HASH: str = (
+    "pbkdf2_sha256$600000$cdb3d70518497681e91d0c10d5df98dc$7ec84ff7a90371e509a2a4e81f8be0ca7200ad1193652e47dcf7d45303f152d2"
+)
+
 
 def register_user(
     username: str,
@@ -119,6 +126,7 @@ def authenticate_user(
     password: str,
     db_path: Optional[Union[str, Path]] = None,
     current_time: Optional[datetime] = None,
+    dummy_hash: Optional[str] = None,
 ) -> Tuple[bool, str, Optional[Dict[str, Any]], Optional[str]]:
     """
     Authenticates a user against SQLite storage with rate-limiting and temporary lockout.
@@ -164,6 +172,9 @@ def authenticate_user(
 
             # 3. Account existence check (Generic message, no activity logged for unknown user)
             if row is None:
+                # Perform dummy verification using production PBKDF2 parameters to reduce
+                # response-time differences that could allow username enumeration.
+                verify_password(password, dummy_hash or DUMMY_PASSWORD_HASH)
                 return False, "Invalid username or password.", None, "INVALID_CREDENTIALS"
 
             user_id = row["id"]

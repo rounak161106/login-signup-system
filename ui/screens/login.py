@@ -424,14 +424,15 @@ class LoginScreen(ttk.Frame):
                     "is_active": user_data["is_active"],
                     "session_started_at": user_data.get("session_started_at"),
                 }
-                # Clear sensitive credentials from memory/widgets
+                # Clear credentials from GUI entry widgets and release local references.
+                # Note: In CPython, immutable string objects cannot be explicitly zeroized in memory.
                 self.password_helper.clear()
                 self.user_var.set("")
 
                 from ui.screens.dashboard import DashboardScreen
                 self.app.show_screen(DashboardScreen)
             else:
-                # Authentication failed: clear password field for security
+                # Authentication failed: clear entry field and release references
                 self.password_helper.clear()
                 self.banner.show_error(message)
                 self.password_helper.entry.focus_set()

@@ -411,6 +411,40 @@ class TestAuthLoginAndSession(unittest.TestCase):
         self.assertIsNone(user_data)
         self.assertEqual(reason, "INVALID_CREDENTIALS")
 
+    def test_unknown_username_executes_dummy_password_verification(self) -> None:
+        """
+        Verify that unknown usernames trigger a dummy password verification using
+        the precomputed PBKDF2 record to reduce response-time enumeration leakage,
+        while returning the standard generic error and logging no activity.
+        Note: We do not claim timing equality based on unit test measurements.
+        """
+        from unittest.mock import patch
+        from auth_service import DUMMY_PASSWORD_HASH
+
+        # Ensure the precomputed dummy hash is a valid, well-formed PBKDF2 record
+        self.assertFalse(verify_password("AnyPassword123!", DUMMY_PASSWORD_HASH))
+
+        with patch("auth_service.verify_password", return_value=False) as mock_verify:
+            success, msg, user_data, reason = authenticate_user(
+                username="nonexistent_timing_test_user",
+                password="TestSuppliedPassword123!",
+                db_path=self.test_db_path,
+            )
+
+            self.assertFalse(success)
+            self.assertEqual(msg, "Invalid username or password.")
+            self.assertIsNone(user_data)
+            self.assertEqual(reason, "INVALID_CREDENTIALS")
+
+            # Verify dummy verification was invoked with the supplied password and production dummy record
+            mock_verify.assert_called_once_with("TestSuppliedPassword123!", DUMMY_PASSWORD_HASH)
+
+        # Confirm no login activity record was logged for the nonexistent user
+        with get_db_connection(self.test_db_path) as conn:
+            cursor = conn.cursor()
+            cursor.execute("SELECT COUNT(*) AS total FROM login_activity;")
+            self.assertEqual(cursor.fetchone()["total"], 0)
+
     def test_login_empty_credentials(self) -> None:
         """Verify empty username or password returns validation error."""
         success, msg, user_data, reason = authenticate_user(

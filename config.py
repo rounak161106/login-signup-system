@@ -38,8 +38,12 @@ SALT_LENGTH_BYTES: int = 16  # 128-bit cryptographically secure random salt
 HASH_LENGTH_BYTES: int = 32  # 256-bit derived digest from SHA-256
 
 # =====================================================================
-# ACCOUNT PROTECTION & LOCKOUT POLICY
+# APPLICATION-LEVEL RATE LIMITING & LOCKOUT POLICY
 # =====================================================================
+# NOTE: Account lockout is an application-level rate limiting mechanism against
+# online credential stuffing on the running application. It does NOT prevent
+# offline dictionary cracking if the database file is copied, nor does it
+# prevent direct local modifications to the SQLite database on disk.
 MAX_FAILED_ATTEMPTS: int = 5
 LOCKOUT_DURATION_MINUTES: int = 5
 LOCKOUT_DURATION_SECONDS: int = 300  # 5 minutes in seconds
