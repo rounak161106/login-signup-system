@@ -124,7 +124,8 @@ def create_labeled_entry(
         highlightthickness=0,
         insertbackground=COLOR_INK,
     )
-    entry.pack(fill="x", expand=True, padx=10, pady=7)
+    # Height target: 40-42 logical pixels
+    entry.pack(fill="x", expand=True, padx=12, pady=7)
 
     # Dynamic focus border ring
     def _on_focus_in(_event):
@@ -189,7 +190,8 @@ class PasswordEntryHelper:
             highlightthickness=0,
             insertbackground=COLOR_INK,
         )
-        self.entry.pack(side="left", fill="x", expand=True, padx=(10, 4), pady=7)
+        # Height target: 40-42 logical pixels
+        self.entry.pack(side="left", fill="x", expand=True, padx=(12, 4), pady=7)
 
         self.is_visible = False
         self.toggle_btn = tk.Button(
@@ -207,7 +209,7 @@ class PasswordEntryHelper:
             padx=8,
             pady=2,
         )
-        self.toggle_btn.pack(side="right", padx=(0, 6), pady=4)
+        self.toggle_btn.pack(side="right", padx=(0, 6), pady=2)
 
         # Dynamic focus border ring
         def _on_focus_in(_event):

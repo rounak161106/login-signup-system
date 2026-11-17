@@ -276,7 +276,7 @@ class TestUIFoundation(unittest.TestCase):
         self.assertNotIn("Rounak Prasad", joined)
         self.assertIn("LOGIN AND SIGNUP SYSTEM", joined)
         self.assertIn("ACCOUNT ACCESS", joined)
-        self.assertIn("Sign In", joined)
+        self.assertIn("Sign in", joined)
 
     def test_message_banner_fixed_height_zero_layout_shift(self) -> None:
         """Verify MessageBanner with reserve_space=True does not collapse on clear()."""

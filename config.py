@@ -61,7 +61,7 @@ EVENT_PASSWORD_CHANGED: str = "PASSWORD_CHANGED"
 # =====================================================================
 # UI VISUAL IDENTITY & THEME PALETTE
 # =====================================================================
-APP_TITLE: str = "Login and Signup System - CSM 216"
+APP_TITLE: str = "Login and Signup System"
 WINDOW_INITIAL_WIDTH: int = 840
 WINDOW_INITIAL_HEIGHT: int = 580
 WINDOW_MIN_WIDTH: int = 720

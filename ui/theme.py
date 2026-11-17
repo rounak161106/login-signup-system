@@ -77,15 +77,19 @@ FONT_FAMILY: str = "Segoe UI"
 FONT_FAMILY_MONO: str = "Consolas"
 
 # Editorial Scale
-FONT_DISPLAY_1 = (FONT_FAMILY, 20, "bold")     # Main screen titles ("Sign In")
+FONT_HERO = (FONT_FAMILY, 28, "bold")          # Left headline ("Your account.\nYour space.")
+FONT_DISPLAY_1 = (FONT_FAMILY, 28, "bold")     # Main screen titles ("Sign in.")
 FONT_DISPLAY_2 = (FONT_FAMILY, 15, "bold")     # Section headers ("Account Overview")
-FONT_SUBHEADING = (FONT_FAMILY, 11, "bold")    # Panel subheadings
+FONT_SECTION = (FONT_FAMILY, 11, "bold")       # Left spec headers ("01 — LOCAL STORAGE")
+FONT_SUBHEADING = (FONT_FAMILY, 12, "bold")    # Panel subheadings
 FONT_FIELD_LABEL = (FONT_FAMILY, 9, "bold")    # Form field labels
 FONT_BODY = (FONT_FAMILY, 10, "normal")        # Body text & general instructions
 FONT_BODY_BOLD = (FONT_FAMILY, 10, "bold")     # Body text bold
 FONT_BUTTON = (FONT_FAMILY, 10, "bold")        # Action buttons
 FONT_CAPTION = (FONT_FAMILY, 9, "normal")      # Subtitles, captions, timestamps
+FONT_CAPTION_BOLD = (FONT_FAMILY, 9, "bold")   # Captions bold
 FONT_SMALL = (FONT_FAMILY, 9, "normal")        # Small helper text
+FONT_EYEBROW = (FONT_FAMILY, 8, "bold")        # Metadata tags, eyebrows, indicators
 FONT_MONO = (FONT_FAMILY_MONO, 9, "normal")    # Tabular monospace
 FONT_CODE = (FONT_FAMILY_MONO, 9, "normal")    # Code/tech text
 
@@ -169,13 +173,13 @@ def setup_theme(root: tk.Tk) -> ttk.Style:
     )
 
     # 5. Button Styles
-    # Primary Deep Indigo Action Button
+    # Primary Deep Indigo Action Button (Height target: 42-44px)
     style.configure(
         "Primary.TButton",
         background=COLOR_PRIMARY,
         foreground="#FFFFFF",
         font=FONT_BUTTON,
-        padding=(16, 10),
+        padding=(16, 9),
         relief="flat",
         borderwidth=0,
     )

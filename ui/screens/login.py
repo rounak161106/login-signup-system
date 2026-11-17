@@ -1,13 +1,16 @@
 """
 Login Screen for Desktop Application.
-Editorial / Swiss-Inspired Desktop Utility Prototype.
+Editorial / Swiss-Inspired Desktop Utility (Compositional Refinement).
 
 Provides:
 - Asymmetric 40/60 split-pane composition.
-- Left Pane: Product branding, clear purpose, security posture points.
-- Right Pane: Centered, clean form workspace with hairline inputs,
-  Show/Hide password toggle, fixed-height inline feedback zone,
-  authoritative Deep Indigo primary action, and Signup navigation link.
+- Left Pane: Typographic identity masthead, responsive non-clipping headline
+  (22pt at compact, 30pt at widescreen), intentional vertical rhythm,
+  structured specification rows with hairline rules, and grounded system baseline.
+- Right Pane: Pure white workspace with subtle editorial identifier,
+  responsive form container clamped to 480-500px, hairline inputs (41px),
+  integrated password toggle, fixed-height zero-shift feedback zone (28px),
+  and authoritative Deep Indigo primary action (43px).
 """
 
 import tkinter as tk
@@ -16,17 +19,23 @@ from typing import TYPE_CHECKING, Optional
 from ui.components import MessageBanner, PasswordEntryHelper, create_hairline, create_labeled_entry
 from ui.theme import (
     COLOR_CHARCOAL,
+    COLOR_FOCUS_RING,
     COLOR_HAIRLINE,
     COLOR_INDIGO,
     COLOR_INDIGO_HOVER,
     COLOR_INK,
     COLOR_PANEL_LEFT,
+    COLOR_SEMANTIC_GREEN,
     COLOR_SLATE_LIGHT,
     COLOR_SLATE_MUTED,
     COLOR_SURFACE,
+    FONT_BODY,
+    FONT_BODY_BOLD,
+    FONT_CAPTION,
     FONT_DISPLAY_1,
-    FONT_FIELD_LABEL,
-    FONT_SMALL,
+    FONT_EYEBROW,
+    FONT_HERO,
+    FONT_SECTION,
 )
 
 if TYPE_CHECKING:
@@ -49,9 +58,9 @@ class LoginScreen(ttk.Frame):
 
         # Asymmetric column layout: 40% left pane, 1px divider, 60% right pane
         self.grid_rowconfigure(0, weight=1)
-        self.grid_columnconfigure(0, weight=4)  # Left Pane (40%)
-        self.grid_columnconfigure(1, weight=0)  # Hairline Divider
-        self.grid_columnconfigure(2, weight=6)  # Right Pane (60%)
+        self.grid_columnconfigure(0, weight=4, uniform="pane")  # Left Pane (40%)
+        self.grid_columnconfigure(1, weight=0)                  # Hairline Divider
+        self.grid_columnconfigure(2, weight=6, uniform="pane")  # Right Pane (60%)
 
         self._build_ui()
 
@@ -60,107 +69,190 @@ class LoginScreen(ttk.Frame):
             self.banner.show_success(self.initial_success_message)
 
     def _build_ui(self) -> None:
-        """Constructs the asymmetric split-pane layout and editorial widgets."""
+        """Constructs the refined editorial split-pane layout."""
         # =============================================================
-        # 1. LEFT PANE: Identity & Guidance (40%)
+        # 1. LEFT PANE: Typographic Identity & Posture (40%)
         # =============================================================
         left_pane = tk.Frame(self, bg=COLOR_PANEL_LEFT)
         left_pane.grid(row=0, column=0, sticky="nsew")
 
-        # Top Content Frame inside Left Pane
-        left_content = tk.Frame(left_pane, bg=COLOR_PANEL_LEFT)
-        left_content.pack(fill="x", padx=36, pady=36)
+        # 1A. Bottom System Baseline (Anchored firmly at bottom)
+        self.bottom_frame = tk.Frame(left_pane, bg=COLOR_PANEL_LEFT)
+        self.bottom_frame.pack(side="bottom", fill="x", padx=24, pady=(0, 16))
 
-        # Eyebrow / Application Identity (Academic identifiers removed)
-        eyebrow = tk.Label(
-            left_content,
-            text="LOGIN AND SIGNUP SYSTEM",
-            font=("Segoe UI", 9, "bold"),
-            fg=COLOR_SLATE_MUTED,
+        sep_bottom = create_hairline(self.bottom_frame, orient="horizontal", color=COLOR_HAIRLINE)
+        sep_bottom.pack(fill="x", pady=(0, 6))
+
+        status_row = tk.Frame(self.bottom_frame, bg=COLOR_PANEL_LEFT)
+        status_row.pack(fill="x")
+
+        status_dot = tk.Label(
+            status_row,
+            text="●",
+            font=("Segoe UI", 7),
+            fg=COLOR_SEMANTIC_GREEN,
             bg=COLOR_PANEL_LEFT,
-            anchor="w",
         )
-        eyebrow.pack(fill="x", pady=(0, 4))
+        status_dot.pack(side="left", padx=(0, 5))
 
-        # Context Header
-        context_title = tk.Label(
-            left_content,
-            text="ACCOUNT ACCESS",
-            font=("Segoe UI", 13, "bold"),
-            fg=COLOR_INK,
-            bg=COLOR_PANEL_LEFT,
-            anchor="w",
-        )
-        context_title.pack(fill="x", pady=(0, 14))
-
-        # Hairline divider
-        divider_left = create_hairline(left_content, orient="horizontal", color=COLOR_HAIRLINE)
-        divider_left.pack(fill="x", pady=(0, 20))
-
-        # Purpose narrative
-        purpose = tk.Label(
-            left_content,
-            text="Welcome to your secure desktop\naccount portal.",
-            font=("Segoe UI", 10),
+        status_text = tk.Label(
+            status_row,
+            text="LOCAL ENVIRONMENT ACTIVE",
+            font=FONT_EYEBROW,
             fg=COLOR_CHARCOAL,
             bg=COLOR_PANEL_LEFT,
-            justify="left",
-            anchor="w",
         )
-        purpose.pack(fill="x", pady=(0, 20))
+        status_text.pack(side="left")
 
-        # Security Posture Feature Points
-        features = [
-            "Offline & Private",
-            "Local Storage Protection",
-            "Automatic Lockout Defense",
-        ]
-        for feat in features:
-            feat_row = tk.Frame(left_content, bg=COLOR_PANEL_LEFT)
-            feat_row.pack(fill="x", pady=(0, 8))
-            bullet = tk.Label(
-                feat_row,
-                text="•",
-                font=("Segoe UI", 11, "bold"),
-                fg=COLOR_INDIGO,
-                bg=COLOR_PANEL_LEFT,
-            )
-            bullet.pack(side="left", padx=(0, 8))
-            feat_text = tk.Label(
-                feat_row,
-                text=feat,
-                font=("Segoe UI", 10),
-                fg=COLOR_CHARCOAL,
-                bg=COLOR_PANEL_LEFT,
-            )
-            feat_text.pack(side="left")
-
-        # Explanatory Note
-        narrative = tk.Label(
-            left_content,
-            text="Enter your registered credentials to authenticate and view your account overview.",
-            font=("Segoe UI", 9),
-            fg=COLOR_SLATE_MUTED,
-            bg=COLOR_PANEL_LEFT,
-            justify="left",
-            wraplength=260,
-            anchor="w",
-        )
-        narrative.pack(fill="x", pady=(20, 0))
-
-        # Left Pane Footer: Session badge
-        footer_frame = tk.Frame(left_pane, bg=COLOR_PANEL_LEFT)
-        footer_frame.pack(side="bottom", fill="x", padx=36, pady=28)
-
-        session_badge = tk.Label(
-            footer_frame,
-            text="Secure Desktop Session",
-            font=("Segoe UI", 9),
+        session_sub = tk.Label(
+            self.bottom_frame,
+            text="Private single-node session",
+            font=FONT_EYEBROW,
             fg=COLOR_SLATE_LIGHT,
             bg=COLOR_PANEL_LEFT,
             anchor="w",
         )
-        session_badge.pack(anchor="w")
+        session_sub.pack(anchor="w", pady=(1, 0))
+
+        # 1B. Upper Section: Product Identity, Headline & Narrative
+        self.top_frame = tk.Frame(left_pane, bg=COLOR_PANEL_LEFT)
+        self.top_frame.pack(fill="x", padx=24, pady=(16, 0))
+
+        product_id = tk.Label(
+            self.top_frame,
+            text="LOGIN AND SIGNUP SYSTEM",
+            font=FONT_EYEBROW,
+            fg=COLOR_SLATE_MUTED,
+            bg=COLOR_PANEL_LEFT,
+            anchor="w",
+        )
+        product_id.pack(anchor="w", pady=(0, 8))
+
+        self.headline = tk.Label(
+            self.top_frame,
+            text="Your account.\nYour space.",
+            font=FONT_HERO,
+            fg=COLOR_INK,
+            bg=COLOR_PANEL_LEFT,
+            justify="left",
+            anchor="w",
+        )
+        self.headline.pack(anchor="w", pady=(0, 8))
+
+        self.narrative_label = tk.Label(
+            self.top_frame,
+            text=(
+                "A private desktop application for managing "
+                "your account and credentials locally."
+            ),
+            font=FONT_BODY,
+            fg=COLOR_CHARCOAL,
+            bg=COLOR_PANEL_LEFT,
+            justify="left",
+            wraplength=230,
+            anchor="w",
+        )
+        self.narrative_label.pack(anchor="w")
+
+        # 1C. Lower Information Sections (Restrained Specifications)
+        self.spec_frame = tk.Frame(left_pane, bg=COLOR_PANEL_LEFT)
+        self.spec_frame.pack(fill="x", padx=24, pady=(14, 0))
+
+        create_hairline(self.spec_frame, orient="horizontal", color=COLOR_HAIRLINE).pack(fill="x")
+
+        # Section 01
+        self.r1 = tk.Frame(self.spec_frame, bg=COLOR_PANEL_LEFT)
+        self.r1.pack(fill="x", pady=(6, 5))
+
+        tk.Label(
+            self.r1,
+            text="01 — LOCAL STORAGE",
+            font=FONT_SECTION,
+            fg=COLOR_INK,
+            bg=COLOR_PANEL_LEFT,
+            anchor="w",
+        ).pack(anchor="w")
+
+        self.spec1_desc = tk.Label(
+            self.r1,
+            text="Your account information stays on this device.",
+            font=FONT_CAPTION,
+            fg=COLOR_SLATE_MUTED,
+            bg=COLOR_PANEL_LEFT,
+            justify="left",
+            wraplength=230,
+            anchor="w",
+        )
+        self.spec1_desc.pack(anchor="w", pady=(1, 0))
+
+        create_hairline(self.spec_frame, orient="horizontal", color=COLOR_HAIRLINE).pack(fill="x")
+
+        # Section 02
+        self.r2 = tk.Frame(self.spec_frame, bg=COLOR_PANEL_LEFT)
+        self.r2.pack(fill="x", pady=(6, 5))
+
+        tk.Label(
+            self.r2,
+            text="02 — PASSWORD PROTECTION",
+            font=FONT_SECTION,
+            fg=COLOR_INK,
+            bg=COLOR_PANEL_LEFT,
+            anchor="w",
+        ).pack(anchor="w")
+
+        self.spec2_desc = tk.Label(
+            self.r2,
+            text="Passwords are stored as securely derived hashes.",
+            font=FONT_CAPTION,
+            fg=COLOR_SLATE_MUTED,
+            bg=COLOR_PANEL_LEFT,
+            justify="left",
+            wraplength=230,
+            anchor="w",
+        )
+        self.spec2_desc.pack(anchor="w", pady=(1, 0))
+
+        create_hairline(self.spec_frame, orient="horizontal", color=COLOR_HAIRLINE).pack(fill="x")
+
+        # Dynamic layout listener: adjusts padding, font size, and wraplength responsively
+        def _on_left_pane_resize(event):
+            if event.widget != left_pane:
+                return
+            pw = event.width
+            ph = event.height
+
+            # Responsive horizontal & vertical paddings
+            pad_x = int(max(24, min(48, (pw - 280) * 0.07 + 24)))
+            pad_top = int(max(14, min(64, (ph - 500) * 0.12 + 14)))
+            pad_gap = int(max(10, min(48, (ph - 500) * 0.09 + 10)))
+
+            self.top_frame.pack_configure(padx=pad_x, pady=(pad_top, 0))
+            self.spec_frame.pack_configure(padx=pad_x, pady=(pad_gap, 0))
+            self.bottom_frame.pack_configure(padx=pad_x, pady=(0, 14 if ph < 550 else 18))
+
+            spec_pady = (5, 4) if ph < 550 else (8, 6)
+            self.r1.pack_configure(pady=spec_pady)
+            self.r2.pack_configure(pady=spec_pady)
+
+            # Responsive non-clipping headline font:
+            # At 720x500 (pw ~288): 22pt bold (190px fits safely in 240px container)
+            # At 840x580 (pw ~336): 26pt bold
+            # At 1536x864 (pw ~614): 30pt bold
+            if pw < 310:
+                h_font = ("Segoe UI", 22, "bold")
+            elif pw < 450:
+                h_font = ("Segoe UI", 26, "bold")
+            else:
+                h_font = ("Segoe UI", 30, "bold")
+            self.headline.configure(font=h_font)
+
+            # Responsive text wrap: uses 380-440px on large viewports
+            wrap_w = min(430, max(220, pw - pad_x * 2))
+            self.narrative_label.configure(wraplength=wrap_w)
+            self.spec1_desc.configure(wraplength=wrap_w)
+            self.spec2_desc.configure(wraplength=wrap_w)
+
+        left_pane.bind("<Configure>", _on_left_pane_resize)
 
         # =============================================================
         # 2. STRUCTURAL HAIRLINE DIVIDER (1px)
@@ -174,82 +266,98 @@ class LoginScreen(ttk.Frame):
         right_pane = tk.Frame(self, bg=COLOR_SURFACE)
         right_pane.grid(row=0, column=2, sticky="nsew")
 
-        # Proportional centering grid inside right pane
-        right_pane.grid_rowconfigure(0, weight=1)
-        right_pane.grid_rowconfigure(2, weight=1)
-        right_pane.grid_columnconfigure(0, weight=1)
-        right_pane.grid_columnconfigure(1, weight=3)
-        right_pane.grid_columnconfigure(2, weight=1)
+        # Responsive Form Container Frame (Clamped to 480-500px, centered)
+        self.form_frame = tk.Frame(right_pane, bg=COLOR_SURFACE)
+        self.form_frame.place(relx=0.5, rely=0.5, anchor="center", width=360)
 
-        # Form Container Frame
-        form_frame = tk.Frame(right_pane, bg=COLOR_SURFACE)
-        form_frame.grid(row=1, column=1, sticky="ew", padx=20, pady=24)
+        def _on_right_pane_resize(event):
+            if event.widget != right_pane:
+                return
+            # Clamps to ~490px on wide viewports, scales down smoothly
+            target_w = min(490, max(320, event.width - 64))
+            self.form_frame.place_configure(width=target_w)
 
-        # Form Header
-        form_title = tk.Label(
-            form_frame,
-            text="Sign In",
+        right_pane.bind("<Configure>", _on_right_pane_resize)
+
+        # 3A. Subtle Editorial Identifier
+        editorial_id = tk.Label(
+            self.form_frame,
+            text="ACCOUNT ACCESS / 01",
+            font=FONT_EYEBROW,
+            fg=COLOR_FOCUS_RING,
+            bg=COLOR_SURFACE,
+            anchor="w",
+        )
+        editorial_id.pack(anchor="w", pady=(0, 2))
+
+        # 3B. Form Header
+        self.form_title = tk.Label(
+            self.form_frame,
+            text="Sign in.",
             font=FONT_DISPLAY_1,
             fg=COLOR_INK,
             bg=COLOR_SURFACE,
             anchor="w",
         )
-        form_title.pack(fill="x", pady=(0, 4))
+        self.form_title.pack(fill="x", pady=(0, 2))
 
         form_subtitle = tk.Label(
-            form_frame,
-            text="Enter your username and password to continue.",
-            font=("Segoe UI", 10),
+            self.form_frame,
+            text="Continue to your account.",
+            font=FONT_BODY,
             fg=COLOR_SLATE_MUTED,
             bg=COLOR_SURFACE,
             anchor="w",
         )
-        form_subtitle.pack(fill="x", pady=(0, 14))
+        form_subtitle.pack(fill="x", pady=(0, 10))
 
-        divider_right = create_hairline(form_frame, orient="horizontal", color=COLOR_HAIRLINE)
-        divider_right.pack(fill="x", pady=(0, 20))
+        divider_right = create_hairline(self.form_frame, orient="horizontal", color=COLOR_HAIRLINE)
+        divider_right.pack(fill="x", pady=(0, 14))
 
-        # Username Field
+        # 3C. Username Field (Height: 41px)
         self.user_frame, self.user_entry, self.user_var = create_labeled_entry(
-            form_frame,
-            label_text="USERNAME",
+            self.form_frame,
+            label_text="Username",
             placeholder="Enter your username",
             bg=COLOR_SURFACE,
         )
+        self.user_frame.pack_configure(pady=(0, 10))
 
-        # Password Field with integrated Show/Hide toggle
+        # 3D. Password Field with integrated Show/Hide toggle (Height: 41px)
         self.password_helper = PasswordEntryHelper(
-            form_frame,
-            label_text="PASSWORD",
+            self.form_frame,
+            label_text="Password",
             placeholder="Enter your password",
             parent_bg=COLOR_SURFACE,
         )
+        self.password_helper.container.pack_configure(pady=(0, 10))
 
-        # Fixed 28px Inline Feedback Zone (No Layout Shift)
+        # 3E. Fixed 28px Inline Feedback Zone (No Layout Shift)
         self.banner = MessageBanner(
-            form_frame,
+            self.form_frame,
             bg=COLOR_SURFACE,
             reserve_space=True,
         )
+        self.banner.frame.pack_configure(pady=(0, 8))
 
-        # Primary Action Button
+        # 3F. Primary Action Button (Height: 43px)
         self.login_btn = ttk.Button(
-            form_frame,
-            text="Sign In  →",
+            self.form_frame,
+            text="Continue  →",
             style="Primary.TButton",
             command=self._handle_login_click,
             cursor="hand2",
         )
-        self.login_btn.pack(fill="x", pady=(4, 16))
+        self.login_btn.pack(fill="x", pady=(2, 12))
 
-        # Navigation to Signup
-        signup_row = tk.Frame(form_frame, bg=COLOR_SURFACE)
-        signup_row.pack(anchor="w", pady=(2, 0))
+        # 3G. Secondary Action / Navigation to Signup
+        signup_row = tk.Frame(self.form_frame, bg=COLOR_SURFACE)
+        signup_row.pack(anchor="w", pady=(0, 0))
 
         signup_label = tk.Label(
             signup_row,
             text="New to the system?",
-            font=("Segoe UI", 10),
+            font=FONT_BODY,
             fg=COLOR_SLATE_MUTED,
             bg=COLOR_SURFACE,
         )
@@ -257,14 +365,14 @@ class LoginScreen(ttk.Frame):
 
         self.signup_link = tk.Button(
             signup_row,
-            text="Create a new account",
+            text="Create an account  →",
             relief="flat",
             bd=0,
             bg=COLOR_SURFACE,
             fg=COLOR_INDIGO,
             activebackground=COLOR_SURFACE,
             activeforeground=COLOR_INDIGO_HOVER,
-            font=("Segoe UI", 10, "bold"),
+            font=FONT_BODY_BOLD,
             command=self._goto_signup,
             cursor="hand2",
         )
