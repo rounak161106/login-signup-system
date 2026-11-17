@@ -40,10 +40,13 @@ HASH_LENGTH_BYTES: int = 32  # 256-bit derived digest from SHA-256
 # =====================================================================
 # APPLICATION-LEVEL RATE LIMITING & LOCKOUT POLICY
 # =====================================================================
-# NOTE: Account lockout is an application-level rate limiting mechanism against
-# online credential stuffing on the running application. It does NOT prevent
-# offline dictionary cracking if the database file is copied, nor does it
-# prevent direct local modifications to the SQLite database on disk.
+# NOTE: Account lockout provides application-level protection against repeated
+# failed authentication attempts against an account. It does NOT prevent
+# credential stuffing generally, offline dictionary cracking if the database
+# file is copied, nor does it prevent direct modifications to the SQLite database
+# on disk. Additionally, because lockouts are keyed by username, deliberate
+# account lockout is possible: an unauthorized party who knows a target username
+# could intentionally trigger the threshold and temporarily deny access.
 MAX_FAILED_ATTEMPTS: int = 5
 LOCKOUT_DURATION_MINUTES: int = 5
 LOCKOUT_DURATION_SECONDS: int = 300  # 5 minutes in seconds

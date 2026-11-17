@@ -634,6 +634,18 @@ class TestUIFoundation(unittest.TestCase):
         screen._handle_update_password()
         self.assertIn("Password requirements not met", screen.banner.label.cget("text"))
 
+        # 5. Fluid Keyboard Navigation with Return Key
+        screen.current_pass_helper.set("CurPass123!")
+        screen.current_pass_helper.entry.focus_force()
+        self.app.update_idletasks()
+        screen.current_pass_helper.entry.event_generate("<Return>", keysym="Return")
+        self.app.update_idletasks()
+        self.assertEqual(self.app.focus_get(), screen.new_pass_helper.entry)
+
+        screen.new_pass_helper.entry.event_generate("<Return>", keysym="Return")
+        self.app.update_idletasks()
+        self.assertEqual(self.app.focus_get(), screen.confirm_new_helper.entry)
+
         # Passwords mismatch
         screen.new_pass_helper.set("ValidPass123!")
         screen.confirm_new_helper.set("DifferentPass123!")

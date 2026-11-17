@@ -8,7 +8,7 @@ and Account Operations.
 
 Provides:
 - register_user: User registration coordination with input validation and PBKDF2 hashing.
-- authenticate_user: Credential verification, rate-limiting, temporary lockout,
+- authenticate_user: Credential verification, application-level lockout protection,
   activity auditing, and previous login capture.
 - change_password: Authenticated password updates with current credential verification,
   policy validation, and security event logging.
@@ -129,7 +129,8 @@ def authenticate_user(
     dummy_hash: Optional[str] = None,
 ) -> Tuple[bool, str, Optional[Dict[str, Any]], Optional[str]]:
     """
-    Authenticates a user against SQLite storage with rate-limiting and temporary lockout.
+    Authenticates a user against SQLite storage with application-level protection
+    against repeated failed authentication attempts via temporary account lockout.
 
     Returns:
     (success: bool, message: str, user_data: Optional[dict], failure_reason: Optional[str])

@@ -8,7 +8,7 @@ Provides:
 - PBKDF2-HMAC-SHA256 password hashing.
 - Encoded string formatting (pbkdf2_sha256$iterations$salt$hash).
 - Dynamic iteration extraction and strict validation during verification.
-- Constant-time digest comparison using hmac.compare_digest to reduce timing side-channel leakage.
+- Digest comparison using hmac.compare_digest to avoid content-dependent early exits during comparison.
 """
 
 import hashlib
@@ -61,11 +61,13 @@ def verify_password(password: str, stored_record: str) -> bool:
     - Salt (must decode to exactly SALT_LENGTH_BYTES)
     - Expected digest (must decode to exactly HASH_LENGTH_BYTES)
     
-    Uses hmac.compare_digest() to perform a length-constant comparison,
-    reducing timing side-channel leakage during digest verification.
-    Note: While this mitigates byte-by-byte comparison timing discrepancies,
-    it does not eliminate all possible execution timing side-channels in the
-    broader application environment.
+    Uses hmac.compare_digest() to compare derived and expected digests without
+    content-dependent early exits, reducing timing side-channel leakage during
+    digest verification. Because digest lengths may still be observable, this
+    application compares fixed-length digests (HASH_LENGTH_BYTES = 32 bytes)
+    after strict length validation. Note that while this mitigates byte-by-byte
+    comparison timing discrepancies, it does not eliminate all possible
+    execution timing side-channels across the host or runtime environment.
     
     Safely returns False on malformed records, bad types, or invalid data.
     """
@@ -110,7 +112,7 @@ def verify_password(password: str, stored_record: str) -> bool:
             iterations,
         )
 
-        # 6. Length-constant digest comparison to reduce timing side-channel leakage
+        # 6. Digest comparison avoiding content-dependent early exits
         return hmac.compare_digest(derived_hash, expected_hash)
 
     except (ValueError, TypeError, AttributeError):

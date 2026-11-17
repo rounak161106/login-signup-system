@@ -10,7 +10,7 @@
 # - sqlite3 (Relational Database Storage)
 # - hashlib (PBKDF2-HMAC-SHA256 Password Hashing)
 # - secrets (Cryptographically Strong Salt Generation)
-# - hmac (Constant-time digest comparison)
+# - hmac (Digest comparison avoiding content-dependent early exits)
 # - unittest & tempfile (Automated Testing & Isolated DB Fixtures)
 # - contextlib (Safe Connection Lifecycle Context Management)
 # - datetime (UTC Timestamp Management)

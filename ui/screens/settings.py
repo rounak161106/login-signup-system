@@ -342,6 +342,20 @@ class SettingsScreen(ttk.Frame):
         self._trace_ids.append((self.new_pass_helper.entry_var, t1))
         self._trace_ids.append((self.confirm_new_helper.entry_var, t2))
 
+        # 8. Fluid Keyboard Navigation
+        self.current_pass_helper.entry.bind(
+            "<Return>",
+            lambda _e: self.new_pass_helper.entry.focus_set(),
+        )
+        self.new_pass_helper.entry.bind(
+            "<Return>",
+            lambda _e: self.confirm_new_helper.entry.focus_set(),
+        )
+        self.confirm_new_helper.entry.bind(
+            "<Return>",
+            lambda _e: self._handle_update_password(),
+        )
+
     def _cleanup_traces(self, _event=None) -> None:
         """Removes registered variable traces on destruction to prevent leaks."""
         for var, tid in self._trace_ids:
