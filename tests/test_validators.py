@@ -12,6 +12,7 @@ Tests:
 import unittest
 from validators import (
     calculate_password_strength,
+    get_password_policy_status,
     validate_password,
     validate_username,
 )
@@ -111,6 +112,38 @@ class TestValidators(unittest.TestCase):
         valid, missing = validate_password("SecurePass123!")
         self.assertTrue(valid)
         self.assertEqual(len(missing), 0)
+
+    def test_get_password_policy_status_empty(self) -> None:
+        """Verify get_password_policy_status on empty password returns all False."""
+        status = get_password_policy_status("")
+        self.assertFalse(status["length"])
+        self.assertFalse(status["uppercase"])
+        self.assertFalse(status["lowercase"])
+        self.assertFalse(status["digit"])
+        self.assertFalse(status["special"])
+
+    def test_get_password_policy_status_selective_satisfaction(self) -> None:
+        """Verify get_password_policy_status accurately reflects partial rule satisfaction."""
+        status = get_password_policy_status("abc")
+        self.assertFalse(status["length"])
+        self.assertFalse(status["uppercase"])
+        self.assertTrue(status["lowercase"])
+        self.assertFalse(status["digit"])
+        self.assertFalse(status["special"])
+
+        status2 = get_password_policy_status("ABCDEFGH")
+        self.assertTrue(status2["length"])
+        self.assertTrue(status2["uppercase"])
+        self.assertFalse(status2["lowercase"])
+        self.assertFalse(status2["digit"])
+        self.assertFalse(status2["special"])
+
+        status3 = get_password_policy_status("ValidPass1!")
+        self.assertTrue(status3["length"])
+        self.assertTrue(status3["uppercase"])
+        self.assertTrue(status3["lowercase"])
+        self.assertTrue(status3["digit"])
+        self.assertTrue(status3["special"])
 
     # =================================================================
     # PASSWORD STRENGTH CALCULATOR TESTS

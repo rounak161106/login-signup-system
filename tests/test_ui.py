@@ -190,6 +190,178 @@ class TestUIFoundation(unittest.TestCase):
         self.app.update_idletasks()
         self.assertEqual(screen.strength_status.cget("text"), "Enter password")
 
+    def test_signup_live_policy_checklist_transitions(self) -> None:
+        """Verify 5-rule password policy checklist updates dynamically on keystrokes."""
+        screen = self.app.show_screen(SignupScreen)
+        self.app.update_idletasks()
+
+        # Initial state: all unsatisfied
+        for key in ["length", "uppercase", "lowercase", "digit", "special"]:
+            self.assertEqual(screen.checklist_rows[key]["icon"].cget("text"), "○")
+
+        # Length + lowercase satisfied
+        screen.password_helper.set("abcdefgh")
+        self.app.update_idletasks()
+        self.assertEqual(screen.checklist_rows["length"]["icon"].cget("text"), "✓")
+        self.assertEqual(screen.checklist_rows["lowercase"]["icon"].cget("text"), "✓")
+        self.assertEqual(screen.checklist_rows["uppercase"]["icon"].cget("text"), "○")
+        self.assertEqual(screen.checklist_rows["digit"]["icon"].cget("text"), "○")
+        self.assertEqual(screen.checklist_rows["special"]["icon"].cget("text"), "○")
+
+        # Uppercase satisfied
+        screen.password_helper.set("ABCDEFGH")
+        self.app.update_idletasks()
+        self.assertEqual(screen.checklist_rows["uppercase"]["icon"].cget("text"), "✓")
+        self.assertEqual(screen.checklist_rows["lowercase"]["icon"].cget("text"), "○")
+
+        # Digits added
+        screen.password_helper.set("Abcdef12")
+        self.app.update_idletasks()
+        self.assertEqual(screen.checklist_rows["digit"]["icon"].cget("text"), "✓")
+        self.assertEqual(screen.checklist_rows["special"]["icon"].cget("text"), "○")
+
+        # All five satisfied
+        screen.password_helper.set("Abcdef12!")
+        self.app.update_idletasks()
+        for key in ["length", "uppercase", "lowercase", "digit", "special"]:
+            self.assertEqual(screen.checklist_rows[key]["icon"].cget("text"), "✓")
+
+        # Reset on clearing
+        screen.password_helper.set("")
+        self.app.update_idletasks()
+        for key in ["length", "uppercase", "lowercase", "digit", "special"]:
+            self.assertEqual(screen.checklist_rows[key]["icon"].cget("text"), "○")
+
+    def test_signup_live_confirmation_feedback(self) -> None:
+        """Verify real-time password matching feedback reflects exact equality."""
+        screen = self.app.show_screen(SignupScreen)
+        self.app.update_idletasks()
+
+        # Both empty: no feedback
+        self.assertEqual(screen.match_feedback.cget("text"), "")
+
+        # Password entered, confirmation empty: no false match
+        screen.password_helper.set("Secret123!")
+        self.app.update_idletasks()
+        self.assertEqual(screen.match_feedback.cget("text"), "")
+
+        # Confirmation only: no false match
+        screen.password_helper.set("")
+        screen.confirm_helper.set("Secret123!")
+        self.app.update_idletasks()
+        self.assertEqual(screen.match_feedback.cget("text"), "")
+
+        # Mismatch
+        screen.password_helper.set("Secret123!")
+        screen.confirm_helper.set("Different123!")
+        self.app.update_idletasks()
+        self.assertIn("Passwords do not match", screen.match_feedback.cget("text"))
+
+        # Exact match
+        screen.confirm_helper.set("Secret123!")
+        self.app.update_idletasks()
+        self.assertIn("Passwords match", screen.match_feedback.cget("text"))
+
+        # Exact whitespace preservation: space at end of password
+        screen.password_helper.set("Secret123! ")
+        self.app.update_idletasks()
+        self.assertIn("Passwords do not match", screen.match_feedback.cget("text"))
+
+        screen.confirm_helper.set("Secret123! ")
+        self.app.update_idletasks()
+        self.assertIn("Passwords match", screen.match_feedback.cget("text"))
+
+    def test_signup_independent_password_visibility_toggles(self) -> None:
+        """Verify password and confirm toggles operate independently without cross-pollution."""
+        screen = self.app.show_screen(SignupScreen)
+        self.app.update_idletasks()
+
+        screen.password_helper.set("PassOne123!")
+        screen.confirm_helper.set("PassTwo456!")
+
+        # Both initially masked
+        self.assertEqual(screen.password_helper.entry.cget("show"), "*")
+        self.assertEqual(screen.confirm_helper.entry.cget("show"), "*")
+
+        # Toggle password only
+        screen.password_helper.toggle_visibility()
+        self.assertEqual(screen.password_helper.entry.cget("show"), "")
+        self.assertEqual(screen.confirm_helper.entry.cget("show"), "*")
+        self.assertEqual(screen.password_helper.get(), "PassOne123!")
+        self.assertEqual(screen.confirm_helper.get(), "PassTwo456!")
+
+        # Toggle confirm
+        screen.confirm_helper.toggle_visibility()
+        self.assertEqual(screen.password_helper.entry.cget("show"), "")
+        self.assertEqual(screen.confirm_helper.entry.cget("show"), "")
+
+        # Toggle password back to masked
+        screen.password_helper.toggle_visibility()
+        self.assertEqual(screen.password_helper.entry.cget("show"), "*")
+        self.assertEqual(screen.confirm_helper.entry.cget("show"), "")
+
+    def test_signup_form_validation_and_registration_workflow(self) -> None:
+        """Verify registration submission, validation rejection, and successful redirection."""
+        import tempfile
+        from pathlib import Path
+        import config
+        from database import init_database
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            temp_db = Path(tmpdir) / "test_reg.db"
+            init_database(temp_db)
+            orig_db = config.DB_PATH
+            config.DB_PATH = temp_db
+
+            try:
+                screen = self.app.show_screen(SignupScreen)
+                self.app.update_idletasks()
+
+                # Empty username rejection
+                screen.user_var.set("")
+                screen.password_helper.set("ValidPass123!")
+                screen.confirm_helper.set("ValidPass123!")
+                screen._handle_signup_click()
+                self.app.update_idletasks()
+                self.assertIn("Username cannot be empty", screen.banner.label.cget("text"))
+
+                # Invalid password rejection
+                screen.user_var.set("validuser")
+                screen.password_helper.set("short")
+                screen.confirm_helper.set("short")
+                screen._handle_signup_click()
+                self.app.update_idletasks()
+                self.assertIn("Password requirements not met", screen.banner.label.cget("text"))
+
+                # Mismatched confirmation rejection
+                screen.password_helper.set("ValidPass123!")
+                screen.confirm_helper.set("DifferentPass123!")
+                screen._handle_signup_click()
+                self.app.update_idletasks()
+                self.assertIn("Passwords do not match", screen.banner.label.cget("text"))
+
+                # Successful registration
+                screen.confirm_helper.set("ValidPass123!")
+                screen._handle_signup_click()
+                self.app.update_idletasks()
+
+                # Verified transition to LoginScreen
+                self.assertIsInstance(self.app.current_screen, LoginScreen)
+                self.assertIn("Account created successfully", self.app.current_screen.banner.label.cget("text"))
+
+                # Duplicate username rejection
+                signup_again = self.app.show_screen(SignupScreen)
+                self.app.update_idletasks()
+                signup_again.user_var.set("validuser")
+                signup_again.password_helper.set("ValidPass123!")
+                signup_again.confirm_helper.set("ValidPass123!")
+                signup_again._handle_signup_click()
+                self.app.update_idletasks()
+                self.assertIn("already taken", signup_again.banner.label.cget("text"))
+
+            finally:
+                config.DB_PATH = orig_db
+
     def test_login_screen_success_message_display(self) -> None:
         """Verify LoginScreen displays redirected registration success banner."""
         screen = self.app.show_screen(

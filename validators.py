@@ -66,6 +66,35 @@ def validate_username(username: str) -> Tuple[bool, str]:
     return True, ""
 
 
+def get_password_policy_status(password: str) -> dict:
+    """
+    Evaluates individual mandatory password requirements against policy.
+
+    Returns a dictionary mapping requirement keys to boolean satisfaction:
+    - 'length': bool (>= MIN_PASSWORD_LENGTH)
+    - 'uppercase': bool (contains >= 1 uppercase letter)
+    - 'lowercase': bool (contains >= 1 lowercase letter)
+    - 'digit': bool (contains >= 1 digit)
+    - 'special': bool (contains >= 1 special punctuation symbol)
+    """
+    if not isinstance(password, str):
+        return {
+            "length": False,
+            "uppercase": False,
+            "lowercase": False,
+            "digit": False,
+            "special": False,
+        }
+    special_chars = set(string.punctuation)
+    return {
+        "length": len(password) >= MIN_PASSWORD_LENGTH,
+        "uppercase": any(c.isupper() for c in password),
+        "lowercase": any(c.islower() for c in password),
+        "digit": any(c.isdigit() for c in password),
+        "special": any(c in special_chars for c in password),
+    }
+
+
 def validate_password(password: str) -> Tuple[bool, List[str]]:
     """
     Validates a password against security policy requirements.
@@ -83,23 +112,22 @@ def validate_password(password: str) -> Tuple[bool, List[str]]:
     if not isinstance(password, str):
         return False, ["Password must be a text string."]
 
+    status = get_password_policy_status(password)
     missing: List[str] = []
 
-    if len(password) < MIN_PASSWORD_LENGTH:
+    if not status["length"]:
         missing.append(f"At least {MIN_PASSWORD_LENGTH} characters long")
 
-    if not any(c.isupper() for c in password):
+    if not status["uppercase"]:
         missing.append("At least one uppercase letter (A-Z)")
 
-    if not any(c.islower() for c in password):
+    if not status["lowercase"]:
         missing.append("At least one lowercase letter (a-z)")
 
-    if not any(c.isdigit() for c in password):
+    if not status["digit"]:
         missing.append("At least one digit (0-9)")
 
-    # Special characters: any character that is punctuation or non-alphanumeric
-    special_chars = set(string.punctuation)
-    if not any(c in special_chars for c in password):
+    if not status["special"]:
         missing.append("At least one special character (!@#$%^&*)")
 
     is_valid = len(missing) == 0
