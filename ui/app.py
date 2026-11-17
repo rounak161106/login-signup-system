@@ -1,7 +1,6 @@
 """
 Main Application Class and Window Router.
-Course: CSM 216 - Python Project
-Student: Rounak Prasad
+Login and Signup System.
 
 Provides:
 - Subclassed tk.Tk main application window.

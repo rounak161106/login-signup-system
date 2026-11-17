@@ -1,183 +1,462 @@
 """
 Settings Screen for Desktop Application.
-Course: CSM 216 - Python Project
-Student: Rounak Prasad
+Editorial / Swiss-Inspired Desktop Utility theme.
 
 Provides:
-- Header with 'Back to Dashboard' navigation.
-- Account information section.
-- Change Password section with Show/Hide toggles.
-- Validation message banner.
-- Logout action.
+- Canonical System Masthead with 'Back to Overview' navigation and Sign Out.
+- Two-column asymmetric layout (Profile Details 42% / Change Password 58%).
+- Account Profile card with genuine session information and local logout.
+- Change Password card with 3 independent Show/Hide password fields.
+- Real-time password strength meter and live confirmation match indicator.
+- Reserved fixed-height inline notification banner (zero layout jump).
+- Transparent validation handling without fake success notifications.
 """
 
 import tkinter as tk
 from tkinter import ttk
-from typing import TYPE_CHECKING
-from config import MAX_FAILED_ATTEMPTS
-from ui.components import MessageBanner, PasswordEntryHelper, create_card
-from ui.theme import (
-    COLOR_BG,
-    COLOR_CARD,
-    COLOR_PRIMARY,
-    COLOR_TEXT_HEADING,
-    COLOR_TEXT_MUTED,
-    FONT_CARD_TITLE,
-    FONT_LABEL,
-    FONT_SMALL,
-    FONT_TITLE,
+from typing import TYPE_CHECKING, Optional
+from activity_service import format_local_timestamp
+from ui.components import (
+    MessageBanner,
+    PasswordEntryHelper,
+    create_card,
+    create_hairline,
+    create_key_value_row,
+    create_masthead,
 )
+from ui.theme import (
+    COLOR_CANVAS,
+    COLOR_CHARCOAL,
+    COLOR_FOCUS_RING,
+    COLOR_HAIRLINE,
+    COLOR_INDIGO,
+    COLOR_INK,
+    COLOR_SEMANTIC_AMBER,
+    COLOR_SEMANTIC_GREEN,
+    COLOR_SEMANTIC_RED,
+    COLOR_SLATE_LIGHT,
+    COLOR_SLATE_MUTED,
+    COLOR_SURFACE,
+    FONT_BODY,
+    FONT_BODY_BOLD,
+    FONT_CAPTION_BOLD,
+    FONT_DISPLAY_2,
+    FONT_EYEBROW,
+    FONT_FIELD_LABEL,
+    FONT_SECTION,
+)
+from validators import calculate_password_strength, validate_password
 
 if TYPE_CHECKING:
     from ui.app import App
 
 
 class SettingsScreen(ttk.Frame):
-    """Screen 5: Account Settings interface."""
+    """Screen 5: Account Settings interface (Editorial Layout)."""
 
     def __init__(self, parent: tk.Widget, app: "App", **kwargs):
         super().__init__(parent, style="TFrame")
         self.app = app
+        self._trace_ids: list = []
 
         raw_username = self.app.session.get("username")
+        self.has_session = bool(raw_username)
         self.username = raw_username if raw_username else "—"
-        self.created_at = self.app.session.get("created_at") or "—"
+
+        raw_created = self.app.session.get("created_at")
+        self.created_at = format_local_timestamp(raw_created) if raw_created else "—"
+
+        is_active = self.app.session.get("is_active")
+        if is_active is not None:
+            self.account_status = "Active" if is_active else "Locked / Inactive"
+            self.status_color = COLOR_SEMANTIC_GREEN if is_active else COLOR_SEMANTIC_RED
+        else:
+            self.account_status = "—"
+            self.status_color = COLOR_SLATE_MUTED
 
         self._build_ui()
+        self.bind("<Destroy>", self._cleanup_traces)
 
     def _build_ui(self) -> None:
         """Constructs the settings screen layout."""
-        container = ttk.Frame(self, style="TFrame")
-        container.pack(fill="both", expand=True, padx=32, pady=24)
+        # =============================================================
+        # 1. SYSTEM MASTHEAD & NAVIGATION (Height: 52px, Hairline bottom)
+        # =============================================================
+        self.masthead = create_masthead(
+            self,
+            title="LOGIN AND SIGNUP SYSTEM",
+            eyebrow="ACCOUNT PREFERENCES / 05",
+            username=self.username if self.has_session else None,
+            back_text="← Back to Overview",
+            on_back=self._goto_dashboard,
+            nav_links=[
+                ("Activity Log →", self._goto_activity),
+            ],
+            on_logout=self._handle_logout,
+        )
 
-        # 1. Header with Back Navigation
-        header_bar = ttk.Frame(container, style="TFrame")
-        header_bar.pack(fill="x", pady=(0, 16))
+        # =============================================================
+        # 2. MAIN CONTENT CANVAS
+        # =============================================================
+        self.canvas_frame = tk.Frame(self, bg=COLOR_CANVAS)
+        self.canvas_frame.pack(fill="both", expand=True, padx=28, pady=(16, 20))
 
-        back_btn = ttk.Button(
-            header_bar,
-            text="← Back to Dashboard",
-            style="Secondary.TButton",
-            command=self._goto_dashboard,
+        # 2A. Page Header
+        header_frame = tk.Frame(self.canvas_frame, bg=COLOR_CANVAS)
+        header_frame.pack(fill="x", pady=(0, 14))
+
+        eyebrow_lbl = tk.Label(
+            header_frame,
+            text="PREFERENCES & CREDENTIALS",
+            font=FONT_EYEBROW,
+            fg=COLOR_FOCUS_RING,
+            bg=COLOR_CANVAS,
+            anchor="w",
+        )
+        eyebrow_lbl.pack(anchor="w")
+
+        title_lbl = tk.Label(
+            header_frame,
+            text="Account Settings.",
+            font=FONT_DISPLAY_2,
+            fg=COLOR_INK,
+            bg=COLOR_CANVAS,
+            anchor="w",
+        )
+        title_lbl.pack(anchor="w", pady=(1, 2))
+
+        sub_lbl = tk.Label(
+            header_frame,
+            text="Review profile information and update your local master authentication password.",
+            font=FONT_BODY,
+            fg=COLOR_SLATE_MUTED,
+            bg=COLOR_CANVAS,
+            anchor="w",
+        )
+        sub_lbl.pack(anchor="w")
+
+        create_hairline(header_frame, orient="horizontal", color=COLOR_HAIRLINE).pack(fill="x", pady=(8, 0))
+
+        # 2B. Two-Column Asymmetric Content Grid (42% / 58%)
+        self.grid_frame = tk.Frame(self.canvas_frame, bg=COLOR_CANVAS)
+        self.grid_frame.pack(fill="both", expand=True)
+        self.grid_frame.grid_columnconfigure(0, weight=42, uniform="settings_col")
+        self.grid_frame.grid_columnconfigure(1, weight=58, uniform="settings_col")
+
+        # ------------------ LEFT CARD: Account Profile (42%) ------------
+        profile_outer, profile_inner = create_card(self.grid_frame, padding=18)
+        profile_outer.grid(row=0, column=0, sticky="nsew", padx=(0, 8))
+
+        prof_eyebrow = tk.Label(
+            profile_inner,
+            text="01 — ACCOUNT PROFILE",
+            font=FONT_EYEBROW,
+            fg=COLOR_FOCUS_RING,
+            bg=COLOR_SURFACE,
+            anchor="w",
+        )
+        prof_eyebrow.pack(anchor="w")
+
+        prof_title = tk.Label(
+            profile_inner,
+            text="Profile Details",
+            font=FONT_SECTION,
+            fg=COLOR_INK,
+            bg=COLOR_SURFACE,
+            anchor="w",
+        )
+        prof_title.pack(anchor="w", pady=(1, 6))
+
+        create_hairline(profile_inner, orient="horizontal", color=COLOR_HAIRLINE).pack(fill="x", pady=(0, 4))
+
+        create_key_value_row(profile_inner, "Username", self.username)
+        create_key_value_row(
+            profile_inner,
+            "Account Status",
+            self.account_status,
+            status_color=self.status_color,
+            has_status_dot=(self.account_status != "—"),
+        )
+        create_key_value_row(profile_inner, "Member Since", self.created_at)
+        create_key_value_row(profile_inner, "Storage Mode", "Local Encrypted Database")
+        create_key_value_row(
+            profile_inner,
+            "Protection Policy",
+            "Rate-limited Lockout Active",
+            is_last=True,
+        )
+
+        logout_btn = tk.Button(
+            profile_inner,
+            text="Sign Out from Device",
+            font=FONT_FIELD_LABEL,
+            fg="#B91C1C",
+            bg="#FEF2F2",
+            activebackground="#FEE2E2",
+            activeforeground="#991B1B",
+            highlightthickness=1,
+            highlightbackground="#FECACA",
+            relief="flat",
+            bd=0,
             cursor="hand2",
-        )
-        back_btn.pack(side="left")
-
-        title_frame = ttk.Frame(container, style="TFrame")
-        title_frame.pack(fill="x", pady=(0, 16))
-
-        title = ttk.Label(
-            title_frame,
-            text="Account Settings",
-            style="Title.TLabel",
-        )
-        title.pack(anchor="w")
-
-        sub = ttk.Label(
-            title_frame,
-            text="Manage your personal profile and update your account security credentials.",
-            style="Subtitle.TLabel",
-        )
-        sub.pack(anchor="w", pady=(2, 0))
-
-        # 2. Main Content Grid (Left: Profile Info, Right: Change Password)
-        grid_frame = ttk.Frame(container, style="TFrame")
-        grid_frame.pack(fill="both", expand=True)
-        grid_frame.grid_columnconfigure(0, weight=1, uniform="settings_col")
-        grid_frame.grid_columnconfigure(1, weight=1, uniform="settings_col")
-
-        # ------------------ LEFT CARD: Account Information ---------------
-        info_outer, info_inner = create_card(grid_frame, padding=20)
-        info_outer.grid(row=0, column=0, sticky="nsew", padx=(0, 10))
-
-        info_title = ttk.Label(
-            info_inner,
-            text="Profile Information",
-            style="CardHeading.TLabel",
-        )
-        info_title.pack(anchor="w", pady=(0, 14))
-
-        self._create_field_display(info_inner, "Username", self.username)
-        self._create_field_display(info_inner, "Account Created", self.created_at)
-        self._create_field_display(info_inner, "Encryption", "PBKDF2-HMAC-SHA256")
-        self._create_field_display(
-            info_inner, "Security Protection", f"Lockout Policy (Max {MAX_FAILED_ATTEMPTS} attempts)"
-        )
-
-        # Log out action inside settings
-        logout_btn = ttk.Button(
-            info_inner,
-            text="Log Out from Account",
-            style="Danger.TButton",
             command=self._handle_logout,
-            cursor="hand2",
+            padx=12,
+            pady=5,
         )
-        logout_btn.pack(anchor="w", pady=(24, 0))
+        logout_btn.pack(anchor="w", pady=(16, 0))
 
-        # ------------------ RIGHT CARD: Change Password ------------------
-        pass_outer, pass_inner = create_card(grid_frame, padding=20)
-        pass_outer.grid(row=0, column=1, sticky="nsew", padx=(10, 0))
+        # ------------------ RIGHT CARD: Change Password (58%) -----------
+        pass_outer, pass_inner = create_card(self.grid_frame, padding=18)
+        pass_outer.grid(row=0, column=1, sticky="nsew", padx=(8, 0))
 
-        pass_title = ttk.Label(
+        pass_eyebrow = tk.Label(
+            pass_inner,
+            text="02 — CREDENTIAL MANAGEMENT",
+            font=FONT_EYEBROW,
+            fg=COLOR_FOCUS_RING,
+            bg=COLOR_SURFACE,
+            anchor="w",
+        )
+        pass_eyebrow.pack(anchor="w")
+
+        pass_title = tk.Label(
             pass_inner,
             text="Change Password",
-            style="CardHeading.TLabel",
+            font=FONT_SECTION,
+            fg=COLOR_INK,
+            bg=COLOR_SURFACE,
+            anchor="w",
         )
-        pass_title.pack(anchor="w", pady=(0, 10))
+        pass_title.pack(anchor="w", pady=(1, 6))
 
-        self.banner = MessageBanner(pass_inner)
+        create_hairline(pass_inner, orient="horizontal", color=COLOR_HAIRLINE).pack(fill="x", pady=(0, 8))
 
+        # 1. Current Password
         self.current_pass_helper = PasswordEntryHelper(
             pass_inner,
             label_text="Current Password",
             placeholder="Enter current password",
+            parent_bg=COLOR_SURFACE,
         )
+        self.current_pass_helper.container.pack_configure(pady=(0, 2))
 
+        # 2. New Password
         self.new_pass_helper = PasswordEntryHelper(
             pass_inner,
             label_text="New Password",
             placeholder="Enter new strong password",
+            parent_bg=COLOR_SURFACE,
         )
+        self.new_pass_helper.container.pack_configure(pady=(0, 2))
 
+        # 3. Real-Time Password Strength Meter
+        self.strength_container = tk.Frame(pass_inner, bg=COLOR_SURFACE)
+        self.strength_container.pack(fill="x", pady=(0, 6))
+
+        strength_header = tk.Frame(self.strength_container, bg=COLOR_SURFACE)
+        strength_header.pack(fill="x")
+
+        strength_title = tk.Label(
+            strength_header,
+            text="NEW PASSWORD STRENGTH",
+            font=FONT_EYEBROW,
+            fg=COLOR_SLATE_MUTED,
+            bg=COLOR_SURFACE,
+        )
+        strength_title.pack(side="left")
+
+        self.strength_status = tk.Label(
+            strength_header,
+            text="Enter password",
+            font=FONT_EYEBROW,
+            fg=COLOR_SLATE_LIGHT,
+            bg=COLOR_SURFACE,
+        )
+        self.strength_status.pack(side="right")
+
+        self.strength_bar = tk.Canvas(
+            self.strength_container,
+            height=4,
+            bg=COLOR_HAIRLINE,
+            highlightthickness=0,
+        )
+        self.strength_bar.pack(fill="x", pady=(3, 0))
+        self.strength_bar.bind("<Configure>", lambda _e: self._redraw_strength_bar())
+
+        # 4. Confirm New Password with Integrated Match Status
         self.confirm_new_helper = PasswordEntryHelper(
             pass_inner,
             label_text="Confirm New Password",
             placeholder="Re-enter new password",
+            parent_bg=COLOR_SURFACE,
         )
+        self.confirm_new_helper.container.pack_configure(pady=(0, 2))
 
-        update_btn = ttk.Button(
+        # Replace standard label with header row containing match_feedback on right
+        self.confirm_new_helper.label.pack_forget()
+        confirm_header = tk.Frame(self.confirm_new_helper.container, bg=COLOR_SURFACE)
+        confirm_header.pack(fill="x", pady=(0, 3), before=self.confirm_new_helper.border_box)
+
+        self.confirm_new_helper.label = tk.Label(
+            confirm_header,
+            text="Confirm New Password",
+            font=self.confirm_new_helper.label.cget("font"),
+            fg=COLOR_INK,
+            bg=COLOR_SURFACE,
+            anchor="w",
+        )
+        self.confirm_new_helper.label.pack(side="left")
+
+        self.match_feedback = tk.Label(
+            confirm_header,
+            text="",
+            font=FONT_CAPTION_BOLD,
+            fg=COLOR_SURFACE,
+            bg=COLOR_SURFACE,
+            anchor="e",
+        )
+        self.match_feedback.pack(side="right")
+
+        # 5. Inline Message Banner (Fixed 24px height)
+        self.banner = MessageBanner(
             pass_inner,
-            text="Update Password",
+            bg=COLOR_SURFACE,
+            reserve_space=True,
+        )
+        self.banner.frame.configure(height=24)
+        self.banner.frame.pack_configure(pady=(0, 6))
+
+        # 6. Action Button
+        self.update_btn = ttk.Button(
+            pass_inner,
+            text="Update Password  →",
             style="Primary.TButton",
             command=self._handle_update_password,
             cursor="hand2",
         )
-        update_btn.pack(fill="x", pady=(8, 0))
+        self.update_btn.pack(fill="x", pady=(2, 0))
 
-    def _create_field_display(self, parent: tk.Widget, label_text: str, val_text: str) -> None:
-        """Helper to render a clean field block."""
-        block = ttk.Frame(parent, style="Card.TFrame")
-        block.pack(fill="x", pady=(0, 10))
+        # 7. Reactive Listeners
+        t1 = self.new_pass_helper.entry_var.trace_add("write", self._on_new_password_changed)
+        t2 = self.confirm_new_helper.entry_var.trace_add("write", self._on_confirm_changed)
+        self._trace_ids.append((self.new_pass_helper.entry_var, t1))
+        self._trace_ids.append((self.confirm_new_helper.entry_var, t2))
 
-        lbl = ttk.Label(
-            block,
-            text=label_text,
-            style="CardSubtitle.TLabel",
-        )
-        lbl.pack(anchor="w")
+    def _cleanup_traces(self, _event=None) -> None:
+        """Removes registered variable traces on destruction to prevent leaks."""
+        for var, tid in self._trace_ids:
+            try:
+                var.trace_remove("write", tid)
+            except Exception:
+                pass
+        self._trace_ids.clear()
 
-        val = ttk.Label(
-            block,
-            text=val_text,
-            style="Card.TLabel",
-            font=FONT_LABEL,
-        )
-        val.pack(anchor="w", pady=(2, 0))
+    def _on_new_password_changed(self, *args) -> None:
+        """Updates strength meter and synchronizes confirmation matching."""
+        if not self.winfo_exists():
+            return
+
+        password = self.new_pass_helper.get()
+        if not password:
+            self.strength_status.configure(
+                text="Enter password",
+                fg=COLOR_SLATE_LIGHT,
+            )
+            self._current_score = 0
+            self._current_color = COLOR_HAIRLINE
+            self.strength_bar.delete("all")
+        else:
+            score, label, color = calculate_password_strength(password)
+            self._current_score = score
+            self._current_color = color
+            self.strength_status.configure(
+                text=f"{label}  •  {score}%",
+                fg=color,
+            )
+            self._redraw_strength_bar()
+
+        self._update_matching_status()
+
+    def _on_confirm_changed(self, *args) -> None:
+        """Validates confirmation equality as user types."""
+        if not self.winfo_exists():
+            return
+        self._update_matching_status()
+
+    def _update_matching_status(self) -> None:
+        """Compares exact characters of new password and confirm fields."""
+        new_pwd = self.new_pass_helper.get()
+        confirm = self.confirm_new_helper.get()
+
+        if not new_pwd or not confirm:
+            self.match_feedback.configure(text="", fg=COLOR_SURFACE)
+        elif new_pwd == confirm:
+            self.match_feedback.configure(
+                text="✓  Passwords match",
+                fg=COLOR_SEMANTIC_GREEN,
+            )
+        else:
+            self.match_feedback.configure(
+                text="✕  Passwords do not match",
+                fg=COLOR_SEMANTIC_RED,
+            )
+
+    def _redraw_strength_bar(self, _event=None) -> None:
+        """Renders the strength progress bar on the canvas."""
+        score = getattr(self, "_current_score", 0)
+        color = getattr(self, "_current_color", COLOR_HAIRLINE)
+
+        self.strength_bar.delete("all")
+        if score <= 0:
+            return
+
+        cw = self.strength_bar.winfo_width()
+        if cw <= 1:
+            cw = 240
+        fill_w = max(4, int(cw * (score / 100.0)))
+        self.strength_bar.create_rectangle(0, 0, fill_w, 4, fill=color, width=0)
 
     def _handle_update_password(self) -> None:
-        """Placeholder for updating password in Phase 5."""
+        """
+        Validates the password change form and displays genuine client validation.
+        Per Section 6 of requirements:
+        The actual password-change service is part of the upcoming authentication phase.
+        Validates input fields without fabricating fake success notifications.
+        """
+        current_pwd = self.current_pass_helper.get()
+        new_pwd = self.new_pass_helper.get()
+        confirm_pwd = self.confirm_new_helper.get()
+
+        if not current_pwd:
+            self.banner.show_error("Current password is required.")
+            self.current_pass_helper.entry.focus_set()
+            return
+
+        if not new_pwd:
+            self.banner.show_error("New password is required.")
+            self.new_pass_helper.entry.focus_set()
+            return
+
+        # Check policy via single source of truth in validators.py
+        is_valid, missing_rules = validate_password(new_pwd)
+        if not is_valid:
+            if isinstance(missing_rules, list):
+                rule_str = missing_rules[0] if missing_rules else "Must satisfy policy"
+                self.banner.show_error(f"Password requirements not met: {rule_str}")
+            else:
+                self.banner.show_error(f"Password requirements not met: {missing_rules}")
+            self.new_pass_helper.entry.focus_set()
+            return
+
+        if new_pwd != confirm_pwd:
+            self.banner.show_error("Passwords do not match.")
+            self.confirm_new_helper.entry.focus_set()
+            return
+
+        # When input is structurally valid, provide a transparent message indicating
+        # the service will connect in the upcoming authentication milestone.
         self.banner.show_info(
-            "Settings UI Ready: Password update logic will connect in Phase 5."
+            "Validation successful. Credential update service will connect in Phase 4."
         )
 
     def _goto_dashboard(self) -> None:
@@ -185,8 +464,13 @@ class SettingsScreen(ttk.Frame):
         from ui.screens.dashboard import DashboardScreen
         self.app.show_screen(DashboardScreen)
 
+    def _goto_activity(self) -> None:
+        """Navigates to Activity screen."""
+        from ui.screens.activity import ActivityScreen
+        self.app.show_screen(ActivityScreen)
+
     def _handle_logout(self) -> None:
-        """Logs out and routes to Login screen."""
+        """Logs out and routes back to Login screen."""
         self.app.session = {
             "user_id": None,
             "username": None,

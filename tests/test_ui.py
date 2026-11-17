@@ -1,7 +1,6 @@
 """
 Automated Unit Tests for Tkinter Desktop GUI and Navigation.
-Course: CSM 216 - Python Project
-Student: Rounak Prasad
+Login and Signup System.
 
 Tests:
 - Application window initialization, title, and minimum dimensions.
@@ -11,6 +10,8 @@ Tests:
 - Clean destruction and resource cleanup.
 """
 
+import tkinter as tk
+from tkinter import ttk
 import unittest
 from config import APP_TITLE, WINDOW_MIN_HEIGHT, WINDOW_MIN_WIDTH
 from ui.app import App
@@ -373,26 +374,75 @@ class TestUIFoundation(unittest.TestCase):
         self.assertIn("Account created successfully", screen.banner.label.cget("text"))
 
     def test_dashboard_screen_components(self) -> None:
-        """Verify DashboardScreen components, neutral placeholders, and session display."""
-        # When unauthenticated, verify neutral placeholders are displayed
-        self.app.session["username"] = None
-        self.app.session["is_active"] = None
+        """Verify DashboardScreen components, neutral placeholders, session display, and no academic branding."""
+        # 1. Unauthenticated session: verify neutral placeholders
+        self.app.session = {
+            "user_id": None,
+            "username": None,
+            "is_active": None,
+            "created_at": None,
+            "previous_login_at": None,
+            "failed_attempts": None,
+            "recent_event": None,
+        }
         screen = self.app.show_screen(DashboardScreen)
         self.app.update_idletasks()
         self.assertIsInstance(screen, DashboardScreen)
         self.assertEqual(screen.username, "—")
         self.assertEqual(screen.account_status, "—")
+        self.assertEqual(screen.failed_attempts_str, "—")
+        self.assertEqual(screen.recent_event, "—")
 
-        # When session is populated, verify user-specific details are displayed
-        self.app.session["username"] = "TestStudent"
+        # 2. Authenticated session: verify populated state
+        self.app.session["user_id"] = 42
+        self.app.session["username"] = "alex_hunter"
         self.app.session["is_active"] = 1
+        self.app.session["created_at"] = "2026-11-16T10:00:00Z"
+        self.app.session["previous_login_at"] = "2026-11-16T14:30:00Z"
+        self.app.session["failed_attempts"] = 0
+        self.app.session["recent_event"] = "LOGIN_SUCCESS"
+        self.app.session["recent_event_time"] = "2026-11-16T14:30:00Z"
+
         screen_auth = self.app.show_screen(DashboardScreen)
         self.app.update_idletasks()
-        self.assertEqual(screen_auth.username, "TestStudent")
+        self.assertEqual(screen_auth.username, "alex_hunter")
         self.assertEqual(screen_auth.account_status, "Active")
+        self.assertEqual(screen_auth.failed_attempts_str, "0 recorded")
+        self.assertEqual(screen_auth.recent_event, "LOGIN_SUCCESS")
+        self.assertNotEqual(screen_auth.created_at, "—")
+        self.assertNotEqual(screen_auth.prev_login, "—")
+
+        # 3. Inactive/locked account status
+        self.app.session["is_active"] = 0
+        screen_locked = self.app.show_screen(DashboardScreen)
+        self.app.update_idletasks()
+        self.assertEqual(screen_locked.account_status, "Locked / Inactive")
+
+        # 4. Verify no academic branding or internal crypto telemetry in UI text
+        def get_all_text(widget):
+            texts = []
+            for child in widget.winfo_children():
+                from tkinter import Label, ttk
+                if isinstance(child, (ttk.Label, Label, tk.Button)):
+                    try:
+                        texts.append(child.cget("text"))
+                    except Exception:
+                        pass
+                texts.extend(get_all_text(child))
+            return texts
+
+        all_text = " ".join(get_all_text(screen_locked))
+        self.assertNotIn("CSM 216", all_text)
+        self.assertNotIn("Rounak Prasad", all_text)
+        self.assertNotIn("PBKDF2", all_text)
+        self.assertNotIn("600k", all_text)
+        self.assertIn("LOGIN AND SIGNUP SYSTEM", all_text)
+        self.assertIn("Account Overview", all_text)
 
     def test_activity_screen_table_and_empty_state(self) -> None:
-        """Verify ActivityScreen Treeview columns and empty state widget."""
+        """Verify ActivityScreen Treeview columns, empty state, row population, and timestamp formatting."""
+        # Unauthenticated session -> empty state
+        self.app.session = {"user_id": None, "username": None}
         screen = self.app.show_screen(ActivityScreen)
         self.app.update_idletasks()
         self.assertIsInstance(screen, ActivityScreen)
@@ -401,19 +451,160 @@ class TestUIFoundation(unittest.TestCase):
         expected_cols = ("event", "timestamp", "status")
         self.assertEqual(screen.tree["columns"], expected_cols)
 
-        # Verify empty state frame is mapped in Phase 2
-        self.assertIsNotNone(screen.empty_frame)
+        # Verify empty state widget is active and displayed
+        self.assertTrue(screen.empty_frame.winfo_ismapped())
+        self.assertFalse(screen.table_frame.winfo_ismapped())
+
+        # Verify no emojis in empty state text
+        def get_all_text(widget):
+            texts = []
+            for child in widget.winfo_children():
+                from tkinter import Label, ttk
+                if isinstance(child, (ttk.Label, Label)):
+                    try:
+                        texts.append(child.cget("text"))
+                    except Exception:
+                        pass
+                texts.extend(get_all_text(child))
+            return texts
+
+        empty_texts = " ".join(get_all_text(screen.empty_frame))
+        self.assertIn("No Activity History", empty_texts)
+        self.assertIn("No authentication events have been recorded", empty_texts)
+        self.assertNotIn("📋", empty_texts)
+
+        # Populate with test events
+        sample_records = [
+            {
+                "event_type": "LOGIN_SUCCESS",
+                "occurred_at": "2026-11-16T17:00:14Z",
+                "description": "Successful authentication",
+            },
+            {
+                "event_type": "PASSWORD_CHANGED",
+                "occurred_at": "2026-11-16T16:45:00Z",
+                "description": "Master password updated",
+            },
+            {
+                "event_type": "LOGIN_FAILED",
+                "occurred_at": "2026-11-16T15:20:00Z",
+                "description": "Incorrect password attempt",
+            },
+            {
+                "event_type": "ACCOUNT_LOCKED",
+                "occurred_at": "2026-11-16T14:10:00Z",
+                "description": "Account temporarily locked (rate limit)",
+            },
+        ]
+        screen.populate_records(sample_records)
+        self.app.update_idletasks()
+
+        # Table should now be visible and empty frame hidden
+        self.assertTrue(screen.table_frame.winfo_ismapped())
+        self.assertFalse(screen.empty_frame.winfo_ismapped())
+
+        children = screen.tree.get_children()
+        self.assertEqual(len(children), 4)
+
+        # Verify row 0 values
+        row0 = screen.tree.item(children[0])
+        self.assertEqual(row0["values"][0], "LOGIN_SUCCESS")
+        self.assertIn("2026", str(row0["values"][1]))
+        self.assertEqual(row0["values"][2], "Successful authentication")
+        self.assertEqual(row0["tags"], ["row_even"])
+
+        # Verify alternating tags
+        row1 = screen.tree.item(children[1])
+        self.assertEqual(row1["tags"], ["row_odd"])
+
+        # Clearing records returns to empty state
+        screen.populate_records([])
+        self.app.update_idletasks()
+        self.assertTrue(screen.empty_frame.winfo_ismapped())
+        self.assertFalse(screen.table_frame.winfo_ismapped())
 
     def test_settings_screen_components(self) -> None:
-        """Verify SettingsScreen password change fields and profile information."""
+        """Verify SettingsScreen password change fields, toggles, strength meter, and validation presentation."""
+        self.app.session["username"] = "alex_hunter"
+        self.app.session["is_active"] = 1
+        self.app.session["created_at"] = "2026-11-16T10:00:00Z"
+
         screen = self.app.show_screen(SettingsScreen)
         self.app.update_idletasks()
         self.assertIsInstance(screen, SettingsScreen)
 
+        # Profile fields
+        self.assertEqual(screen.username, "alex_hunter")
+        self.assertEqual(screen.account_status, "Active")
+
+        # Password helpers existence
         self.assertIsNotNone(screen.current_pass_helper)
         self.assertIsNotNone(screen.new_pass_helper)
         self.assertIsNotNone(screen.confirm_new_helper)
         self.assertIsNotNone(screen.banner)
+        self.assertIsNotNone(screen.match_feedback)
+
+        # 1. Independent visibility toggles
+        self.assertEqual(screen.current_pass_helper.entry.cget("show"), "*")
+        self.assertEqual(screen.new_pass_helper.entry.cget("show"), "*")
+        self.assertEqual(screen.confirm_new_helper.entry.cget("show"), "*")
+
+        screen.new_pass_helper.toggle_visibility()
+        self.assertEqual(screen.current_pass_helper.entry.cget("show"), "*")
+        self.assertEqual(screen.new_pass_helper.entry.cget("show"), "")
+        self.assertEqual(screen.confirm_new_helper.entry.cget("show"), "*")
+
+        screen.new_pass_helper.toggle_visibility()
+        self.assertEqual(screen.new_pass_helper.entry.cget("show"), "*")
+
+        # 2. Live Strength Meter on new password
+        screen.new_pass_helper.set("abc")
+        self.app.update_idletasks()
+        self.assertIn("Weak", screen.strength_status.cget("text"))
+
+        screen.new_pass_helper.set("Correct-Horse-Battery-Staple-99!")
+        self.app.update_idletasks()
+        self.assertIn("Strong", screen.strength_status.cget("text"))
+
+        # 3. Live Confirmation Match
+        screen.new_pass_helper.set("ValidPass123!")
+        screen.confirm_new_helper.set("Mismatch456!")
+        self.app.update_idletasks()
+        self.assertIn("Passwords do not match", screen.match_feedback.cget("text"))
+
+        screen.confirm_new_helper.set("ValidPass123!")
+        self.app.update_idletasks()
+        self.assertIn("Passwords match", screen.match_feedback.cget("text"))
+
+        # 4. Form Validation Handling
+        # Current password empty
+        screen.current_pass_helper.set("")
+        screen._handle_update_password()
+        self.assertIn("Current password is required", screen.banner.label.cget("text"))
+
+        # New password empty
+        screen.current_pass_helper.set("OldPass123!")
+        screen.new_pass_helper.set("")
+        screen._handle_update_password()
+        self.assertIn("New password is required", screen.banner.label.cget("text"))
+
+        # Weak new password failing policy
+        screen.new_pass_helper.set("short")
+        screen.confirm_new_helper.set("short")
+        screen._handle_update_password()
+        self.assertIn("Password requirements not met", screen.banner.label.cget("text"))
+
+        # Passwords mismatch
+        screen.new_pass_helper.set("ValidPass123!")
+        screen.confirm_new_helper.set("DifferentPass123!")
+        screen._handle_update_password()
+        self.assertIn("Passwords do not match", screen.banner.label.cget("text"))
+
+        # Valid input -> Transparent milestone notice (no fake success!)
+        screen.confirm_new_helper.set("ValidPass123!")
+        screen._handle_update_password()
+        self.assertIn("Phase 4", screen.banner.label.cget("text"))
+        self.assertNotIn("Password successfully changed", screen.banner.label.cget("text"))
 
     def test_login_screen_split_pane_structure(self) -> None:
         """Verify LoginScreen uses 40/60 asymmetric grid column weights."""

@@ -16,11 +16,13 @@ from typing import Optional, Tuple
 from ui.theme import (
     COLOR_BORDER,
     COLOR_CARD,
+    COLOR_CHARCOAL,
     COLOR_ERROR,
     COLOR_FOCUS_RING,
     COLOR_HAIRLINE,
     COLOR_HAIRLINE_DARK,
     COLOR_INDIGO,
+    COLOR_INDIGO_TINT,
     COLOR_INFO_BG,
     COLOR_INK,
     COLOR_INPUT_BG,
@@ -29,12 +31,19 @@ from ui.theme import (
     COLOR_SEMANTIC_GREEN_BG,
     COLOR_SEMANTIC_RED,
     COLOR_SEMANTIC_RED_BG,
+    COLOR_SLATE_LIGHT,
+    COLOR_SLATE_MUTED,
     COLOR_SUCCESS,
     COLOR_SURFACE,
     COLOR_TEXT_HEADING,
     COLOR_TEXT_MUTED,
+    FONT_BODY,
+    FONT_BODY_BOLD,
+    FONT_BUTTON,
+    FONT_EYEBROW,
     FONT_FIELD_LABEL,
     FONT_LABEL,
+    FONT_SECTION,
     FONT_SMALL,
 )
 
@@ -319,3 +328,204 @@ class MessageBanner:
         self.frame.configure(bg=self.parent_bg)
         if not self.reserve_space:
             self.frame.pack_forget()
+
+
+def create_masthead(
+    parent: tk.Widget,
+    title: str = "LOGIN AND SIGNUP SYSTEM",
+    eyebrow: Optional[str] = None,
+    username: Optional[str] = None,
+    back_text: Optional[str] = None,
+    on_back: Optional[callable] = None,
+    nav_links: Optional[list] = None,
+    on_logout: Optional[callable] = None,
+) -> tk.Frame:
+    """
+    Creates the canonical Editorial System Masthead & Navigation Bar.
+    Height: ~50-52px, pure white surface (#FFFFFF) with a 1px bottom hairline.
+    """
+    masthead = tk.Frame(parent, bg=COLOR_SURFACE, height=52)
+    masthead.pack(fill="x", side="top")
+    masthead.pack_propagate(False)
+
+    content = tk.Frame(masthead, bg=COLOR_SURFACE)
+    content.pack(fill="both", expand=True, padx=24, pady=8)
+
+    # Left Side: Navigation / Brand
+    left_frame = tk.Frame(content, bg=COLOR_SURFACE)
+    left_frame.pack(side="left", fill="y")
+
+    if on_back:
+        btn_text = back_text or "← Back"
+        back_btn = tk.Button(
+            left_frame,
+            text=btn_text,
+            font=FONT_FIELD_LABEL,
+            fg=COLOR_INDIGO,
+            bg=COLOR_SURFACE,
+            activebackground="#F1F5F9",
+            activeforeground=COLOR_INDIGO,
+            relief="flat",
+            bd=0,
+            cursor="hand2",
+            command=on_back,
+            padx=6,
+            pady=2,
+        )
+        back_btn.pack(side="left", padx=(0, 10))
+
+        sep = tk.Frame(left_frame, bg=COLOR_HAIRLINE, width=1, height=18)
+        sep.pack(side="left", padx=(0, 10), fill="y", pady=4)
+
+    brand_col = tk.Frame(left_frame, bg=COLOR_SURFACE)
+    brand_col.pack(side="left", fill="y")
+
+    if eyebrow:
+        eyebrow_lbl = tk.Label(
+            brand_col,
+            text=eyebrow,
+            font=FONT_EYEBROW,
+            fg=COLOR_FOCUS_RING,
+            bg=COLOR_SURFACE,
+            anchor="w",
+        )
+        eyebrow_lbl.pack(anchor="w")
+
+    brand_lbl = tk.Label(
+        brand_col,
+        text=title,
+        font=FONT_EYEBROW if eyebrow else FONT_SECTION,
+        fg=COLOR_INK,
+        bg=COLOR_SURFACE,
+        anchor="w",
+    )
+    brand_lbl.pack(anchor="w")
+
+    # Right Side: User indicator, nav links, logout
+    right_frame = tk.Frame(content, bg=COLOR_SURFACE)
+    right_frame.pack(side="right", fill="y")
+
+    # User indicator badge
+    badge_user = username if (username and username != "—") else "Guest"
+    badge_frame = tk.Frame(
+        right_frame,
+        bg=COLOR_INDIGO_TINT,
+        highlightthickness=1,
+        highlightbackground="#C7D2FE",
+    )
+    badge_frame.pack(side="left", padx=(0, 12), pady=2)
+
+    user_lbl = tk.Label(
+        badge_frame,
+        text=f"👤  {badge_user}",
+        font=FONT_EYEBROW,
+        fg=COLOR_INDIGO,
+        bg=COLOR_INDIGO_TINT,
+        padx=8,
+        pady=3,
+    )
+    user_lbl.pack()
+
+    # Optional navigation action links
+    if nav_links:
+        for link_text, cmd in nav_links:
+            nav_btn = tk.Button(
+                right_frame,
+                text=link_text,
+                font=FONT_FIELD_LABEL,
+                fg=COLOR_CHARCOAL,
+                bg=COLOR_SURFACE,
+                activebackground="#F1F5F9",
+                activeforeground=COLOR_INK,
+                relief="flat",
+                bd=0,
+                cursor="hand2",
+                command=cmd,
+                padx=8,
+                pady=2,
+            )
+            nav_btn.pack(side="left", padx=(0, 6))
+
+    if on_logout:
+        logout_btn = tk.Button(
+            right_frame,
+            text="Sign Out",
+            font=FONT_FIELD_LABEL,
+            fg="#B91C1C",
+            bg="#FEF2F2",
+            activebackground="#FEE2E2",
+            activeforeground="#991B1B",
+            highlightthickness=1,
+            highlightbackground="#FECACA",
+            relief="flat",
+            bd=0,
+            cursor="hand2",
+            command=on_logout,
+            padx=10,
+            pady=3,
+        )
+        logout_btn.pack(side="left", padx=(4, 0))
+
+    # Bottom hairline divider across entire window width
+    bottom_line = tk.Frame(parent, bg=COLOR_HAIRLINE, height=1)
+    bottom_line.pack(fill="x", side="top")
+
+    return masthead
+
+
+def create_key_value_row(
+    parent: tk.Widget,
+    label_text: str,
+    value_text: str,
+    status_color: Optional[str] = None,
+    has_status_dot: bool = False,
+    is_last: bool = False,
+) -> Tuple[tk.Frame, tk.Label, tk.Label]:
+    """
+    Renders a structured key-value specification row with a 1px hairline divider.
+    """
+    row = tk.Frame(parent, bg=COLOR_SURFACE)
+    row.pack(fill="x", pady=0)
+
+    inner = tk.Frame(row, bg=COLOR_SURFACE)
+    inner.pack(fill="x", pady=7)
+
+    lbl = tk.Label(
+        inner,
+        text=label_text,
+        font=FONT_FIELD_LABEL,
+        fg=COLOR_SLATE_MUTED,
+        bg=COLOR_SURFACE,
+        anchor="w",
+        width=20,
+    )
+    lbl.pack(side="left")
+
+    val_container = tk.Frame(inner, bg=COLOR_SURFACE)
+    val_container.pack(side="left", fill="x", expand=True)
+
+    if has_status_dot:
+        dot = tk.Label(
+            val_container,
+            text="●",
+            font=("Segoe UI", 8),
+            fg=status_color or COLOR_SEMANTIC_GREEN,
+            bg=COLOR_SURFACE,
+        )
+        dot.pack(side="left", padx=(0, 6))
+
+    val = tk.Label(
+        val_container,
+        text=value_text,
+        font=FONT_BODY_BOLD if status_color else FONT_BODY,
+        fg=status_color or COLOR_INK,
+        bg=COLOR_SURFACE,
+        anchor="w",
+    )
+    val.pack(side="left")
+
+    if not is_last:
+        sep = tk.Frame(row, bg=COLOR_HAIRLINE, height=1)
+        sep.pack(fill="x")
+
+    return row, lbl, val
