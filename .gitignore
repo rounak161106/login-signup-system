@@ -29,3 +29,7 @@ Thumbs.db
 # Distribution and packaging
 dist/
 *.zip
+
+# Curated UI preview images are part of the project documentation.
+!previews/
+!previews/*.png

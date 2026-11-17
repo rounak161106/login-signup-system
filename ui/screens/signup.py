@@ -1,43 +1,18 @@
-"""
-Signup Screen for Desktop Application.
-Editorial / Swiss-Inspired Desktop Utility (Asymmetric Split Architecture).
-
-Provides:
-- Asymmetric 38/62 split-pane composition.
-- Left Pane: Live Password Policy Inspector, real-time 5-rule checklist
-  synchronized with validators.py, security guidelines, and system baseline.
-- Right Pane: Pure white registration workspace with subtle editorial identifier,
-  hairline inputs (41px), independent Show/Hide toggles, real-time password
-  strength percentage & progress meter, live password matching feedback,
-  fixed-height inline notification zone (28px), authoritative Deep Indigo button (43px),
-  and seamless navigation to Login.
-"""
+"""Keystone account creation with live policy and password feedback."""
 
 import tkinter as tk
 from tkinter import ttk
-from typing import TYPE_CHECKING, Dict, Optional, Tuple
+from typing import TYPE_CHECKING, Dict
+
 from auth_service import register_user
-from ui.components import MessageBanner, PasswordEntryHelper, create_hairline, create_labeled_entry
+from ui.components import (
+    MessageBanner, PasswordEntryHelper, build_auth_shell,
+    create_hairline, create_labeled_entry, make_button, make_label,
+)
 from ui.theme import (
-    COLOR_CHARCOAL,
-    COLOR_FOCUS_RING,
-    COLOR_HAIRLINE,
-    COLOR_INDIGO,
-    COLOR_INDIGO_HOVER,
-    COLOR_INK,
-    COLOR_PANEL_LEFT,
-    COLOR_SEMANTIC_GREEN,
-    COLOR_SEMANTIC_RED,
-    COLOR_SLATE_LIGHT,
-    COLOR_SLATE_MUTED,
-    COLOR_SURFACE,
-    FONT_BODY,
-    FONT_BODY_BOLD,
-    FONT_CAPTION,
-    FONT_CAPTION_BOLD,
-    FONT_DISPLAY_1,
-    FONT_EYEBROW,
-    FONT_SECTION,
+    COLOR_ACCENT, COLOR_CANVAS, COLOR_DARK, COLOR_HAIRLINE,
+    COLOR_INK, COLOR_SEMANTIC_GREEN, COLOR_SLATE_LIGHT,
+    COLOR_SLATE_MUTED, COLOR_SURFACE,
 )
 from validators import calculate_password_strength, get_password_policy_status
 
@@ -46,471 +21,121 @@ if TYPE_CHECKING:
 
 
 class SignupScreen(ttk.Frame):
-    """Screen 2: User Registration interface (Editorial 38/62 Architecture)."""
+    """Create a new local account, with clear and live password guidance."""
 
     def __init__(self, parent: tk.Widget, app: "App", **kwargs):
         super().__init__(parent, style="TFrame")
         self.app = app
-        self._trace_ids: list = []
-
-        # Asymmetric column layout: 38% left pane, 1px divider, 62% right pane
-        self.grid_rowconfigure(0, weight=1)
-        self.grid_columnconfigure(0, weight=38, uniform="pane")  # Left Pane (38%)
-        self.grid_columnconfigure(1, weight=0)                   # Hairline Divider
-        self.grid_columnconfigure(2, weight=62, uniform="pane")  # Right Pane (62%)
-
+        self._trace_ids = []
         self._build_ui()
+        self.bind("<Destroy>", self._cleanup_traces, add="+")
 
-        # Bind lifecycle cleanup
-        self.bind("<Destroy>", self._cleanup_traces)
-
-    def _build_ui(self) -> None:
-        """Constructs the editorial split-pane layout and interactive widgets."""
-        # =============================================================
-        # 1. LEFT PANE: Live Policy Inspector & Security Guidance (38%)
-        # =============================================================
-        left_pane = tk.Frame(self, bg=COLOR_PANEL_LEFT)
-        left_pane.grid(row=0, column=0, sticky="nsew")
-        self.left_pane = left_pane
-
-        # 1A. Bottom System Baseline (Firmly grounded at bottom)
-        self.bottom_frame = tk.Frame(left_pane, bg=COLOR_PANEL_LEFT)
-        self.bottom_frame.pack(side="bottom", fill="x", padx=24, pady=(0, 16))
-
-        sep_bottom = create_hairline(self.bottom_frame, orient="horizontal", color=COLOR_HAIRLINE)
-        sep_bottom.pack(fill="x", pady=(0, 6))
-
-        status_row = tk.Frame(self.bottom_frame, bg=COLOR_PANEL_LEFT)
-        status_row.pack(fill="x")
-
-        status_dot = tk.Label(
-            status_row,
-            text="●",
-            font=("Segoe UI", 7),
-            fg=COLOR_SEMANTIC_GREEN,
-            bg=COLOR_PANEL_LEFT,
+    def _build_ui(self):
+        _, left, _, self.form_frame = build_auth_shell(
+            self,
+            title="Make security\nyour starting point.",
+            eyebrow="CREATE A PRIVATE ACCOUNT",
+            description="A few deliberate checks help create a stronger passphrase without making the process feel like a chore.",
+            right_heading="New identity  /  02",
+            right_subtitle="Create your account.",
         )
-        status_dot.pack(side="left", padx=(0, 5))
 
-        status_text = tk.Label(
-            status_row,
-            text="LOCAL ENVIRONMENT ACTIVE",
-            font=FONT_EYEBROW,
-            fg=COLOR_CHARCOAL,
-            bg=COLOR_PANEL_LEFT,
-        )
-        status_text.pack(side="left")
-
-        session_sub = tk.Label(
-            self.bottom_frame,
-            text="Isolated credential storage",
-            font=FONT_EYEBROW,
-            fg=COLOR_SLATE_LIGHT,
-            bg=COLOR_PANEL_LEFT,
-            anchor="w",
-        )
-        session_sub.pack(anchor="w", pady=(1, 0))
-
-        # 1B. Upper Section: Product Identity & Narrative
-        self.top_frame = tk.Frame(left_pane, bg=COLOR_PANEL_LEFT)
-        self.top_frame.pack(fill="x", padx=24, pady=(12, 0))
-
-        product_id = tk.Label(
-            self.top_frame,
-            text="LOGIN AND SIGNUP SYSTEM",
-            font=FONT_EYEBROW,
-            fg=COLOR_SLATE_MUTED,
-            bg=COLOR_PANEL_LEFT,
-            anchor="w",
-        )
-        product_id.pack(anchor="w")
-
-        policy_tag = tk.Label(
-            self.top_frame,
-            text="ACCOUNT SECURITY POLICY",
-            font=FONT_EYEBROW,
-            fg=COLOR_FOCUS_RING,
-            bg=COLOR_PANEL_LEFT,
-            anchor="w",
-        )
-        policy_tag.pack(anchor="w", pady=(1, 4))
-
-        sep_top = create_hairline(self.top_frame, orient="horizontal", color=COLOR_HAIRLINE)
-        sep_top.pack(fill="x", pady=(0, 4))
-
-        self.narrative_label = tk.Label(
-            self.top_frame,
-            text="A strong passphrase protects your credentials against unauthorized access.",
-            font=FONT_BODY,
-            fg=COLOR_CHARCOAL,
-            bg=COLOR_PANEL_LEFT,
-            justify="left",
-            wraplength=230,
-            anchor="w",
-        )
-        self.narrative_label.pack(anchor="w")
-
-        # 1C. Live Password Requirements Checklist
-        self.checklist_frame = tk.Frame(left_pane, bg=COLOR_PANEL_LEFT)
-        self.checklist_frame.pack(fill="x", padx=24, pady=(10, 0))
-
-        checklist_header = tk.Label(
-            self.checklist_frame,
-            text="PASSWORD REQUIREMENTS",
-            font=FONT_SECTION,
-            fg=COLOR_INK,
-            bg=COLOR_PANEL_LEFT,
-            anchor="w",
-        )
-        checklist_header.pack(anchor="w", pady=(0, 4))
-
-        create_hairline(self.checklist_frame, orient="horizontal", color=COLOR_HAIRLINE).pack(fill="x")
-
-        # Five mandatory rules mapped from validators.py
+        # Reallocate the visual rail for the live policy checklist on this form.
+        # The five rules are sourced from validators.py and update while typing.
+        left._status_footer.pack_forget()
+        left._security_art.configure(height=94)
+        left._security_art.pack_configure(pady=(10, 0))
+        self.policy_panel = tk.Frame(left, bg=COLOR_DARK)
+        self.policy_panel.pack(side="bottom", fill="x", padx=28, pady=(0, 22))
+        create_hairline(self.policy_panel, color="#39443A").pack(fill="x", pady=(0, 4))
+        make_label(self.policy_panel, "THE FIVE-PART PASSWORD CHECK", size=8,
+                   color=COLOR_ACCENT, bg=COLOR_DARK, weight="bold").pack(anchor="w", pady=(0, 8))
         rules_def = [
-            ("length", "At least 8 characters"),
-            ("uppercase", "At least one uppercase letter (A-Z)"),
-            ("lowercase", "At least one lowercase letter (a-z)"),
-            ("digit", "At least one number (0-9)"),
-            ("special", "At least one special symbol (!@#$%^&*)"),
+            ("length", "8 characters or more"),
+            ("uppercase", "An uppercase letter"),
+            ("lowercase", "A lowercase letter"),
+            ("digit", "At least one number"),
+            ("special", "A special symbol"),
         ]
-
         self.checklist_rows: Dict[str, Dict[str, tk.Label]] = {}
         for key, text in rules_def:
-            row = tk.Frame(self.checklist_frame, bg=COLOR_PANEL_LEFT)
-            row.pack(fill="x", pady=(2, 2))
-
-            icon = tk.Label(
-                row,
-                text="○",
-                font=("Segoe UI", 9),
-                fg=COLOR_SLATE_LIGHT,
-                bg=COLOR_PANEL_LEFT,
-                width=2,
-                anchor="center",
-            )
-            icon.pack(side="left", padx=(0, 4))
-
-            label = tk.Label(
-                row,
-                text=text,
-                font=FONT_CAPTION,
-                fg=COLOR_SLATE_MUTED,
-                bg=COLOR_PANEL_LEFT,
-                anchor="w",
-            )
+            row = tk.Frame(self.policy_panel, bg=COLOR_DARK)
+            row.pack(fill="x", pady=2)
+            icon = make_label(row, "○", size=10, color="#778477", bg=COLOR_DARK, weight="bold")
+            icon.pack(side="left", padx=(0, 9))
+            label = make_label(row, text, size=8, color="#AAB4A5", bg=COLOR_DARK)
             label.pack(side="left")
+            self.checklist_rows[key] = {"icon": icon, "label": label}
 
-            create_hairline(self.checklist_frame, orient="horizontal", color=COLOR_HAIRLINE).pack(fill="x")
+        make_label(self.form_frame,
+                   "Choose a username and build a passphrase that satisfies each rule.",
+                   size=9, color=COLOR_SLATE_MUTED, bg=COLOR_CANVAS,
+                   wraplength=430).pack(anchor="w", pady=(0, 13))
+        create_hairline(self.form_frame, color=COLOR_HAIRLINE).pack(fill="x", pady=(0, 13))
 
-            self.checklist_rows[key] = {"icon": icon, "label": label, "frame": row}
-
-        # 1D. Security Guidelines / Best Practices
-        self.tips_frame = tk.Frame(left_pane, bg=COLOR_PANEL_LEFT)
-        self.tips_frame.pack(fill="x", padx=24, pady=(8, 0))
-
-        tips_header = tk.Label(
-            self.tips_frame,
-            text="SECURITY GUIDELINES",
-            font=FONT_EYEBROW,
-            fg=COLOR_INK,
-            bg=COLOR_PANEL_LEFT,
-            anchor="w",
-        )
-        tips_header.pack(anchor="w", pady=(0, 3))
-
-        create_hairline(self.tips_frame, orient="horizontal", color=COLOR_HAIRLINE).pack(fill="x", pady=(0, 4))
-
-        tips_text = [
-            "• Use a unique device passphrase.",
-            "• Avoid obvious personal words.",
-            "• Longer phrases increase entropy.",
-        ]
-        self.tip_labels = []
-        for tip in tips_text:
-            lbl = tk.Label(
-                self.tips_frame,
-                text=tip,
-                font=FONT_CAPTION,
-                fg=COLOR_SLATE_MUTED,
-                bg=COLOR_PANEL_LEFT,
-                anchor="w",
-                justify="left",
-                wraplength=230,
-            )
-            lbl.pack(anchor="w", pady=(1, 0))
-            self.tip_labels.append(lbl)
-
-        # Dynamic layout listener on left pane
-        def _on_left_pane_resize(event):
-            if event.widget != left_pane:
-                return
-            pw = event.width
-            ph = event.height
-
-            pad_x = int(max(20, min(44, (pw - 260) * 0.08 + 20)))
-            pad_top = int(max(8, min(44, (ph - 500) * 0.10 + 8)))
-            pad_gap = int(max(4, min(28, (ph - 500) * 0.07 + 4)))
-
-            self.top_frame.pack_configure(padx=pad_x, pady=(pad_top, 0))
-            self.checklist_frame.pack_configure(padx=pad_x, pady=(pad_gap, 0))
-            self.tips_frame.pack_configure(padx=pad_x, pady=(pad_gap, 0))
-            self.bottom_frame.pack_configure(padx=pad_x, pady=(0, 10 if ph < 550 else 18))
-
-            wrap_w = min(400, max(210, pw - pad_x * 2))
-            self.narrative_label.configure(wraplength=wrap_w)
-            for tip_lbl in self.tip_labels:
-                tip_lbl.configure(wraplength=wrap_w)
-
-        left_pane.bind("<Configure>", _on_left_pane_resize)
-
-        # =============================================================
-        # 2. STRUCTURAL HAIRLINE DIVIDER (1px)
-        # =============================================================
-        divider_vert = create_hairline(self, orient="vertical", color=COLOR_HAIRLINE)
-        divider_vert.grid(row=0, column=1, sticky="ns")
-
-        # =============================================================
-        # 3. RIGHT PANE: Registration Workspace (62%)
-        # =============================================================
-        right_pane = tk.Frame(self, bg=COLOR_SURFACE)
-        right_pane.grid(row=0, column=2, sticky="nsew")
-        self.right_pane = right_pane
-
-        # Responsive Form Container Frame (Clamped to 480-500px, centered)
-        self.form_frame = tk.Frame(right_pane, bg=COLOR_SURFACE)
-        self.form_frame.place(relx=0.5, rely=0.5, anchor="center", width=360)
-
-        # 3A. Subtle Editorial Identifier
-        self.editorial_id = tk.Label(
-            self.form_frame,
-            text="ACCOUNT SETUP / 02",
-            font=FONT_EYEBROW,
-            fg=COLOR_FOCUS_RING,
-            bg=COLOR_SURFACE,
-            anchor="w",
-        )
-        self.editorial_id.pack(anchor="w", pady=(0, 1))
-
-        # 3B. Form Header
-        self.form_title = tk.Label(
-            self.form_frame,
-            text="Create account.",
-            font=FONT_DISPLAY_1,
-            fg=COLOR_INK,
-            bg=COLOR_SURFACE,
-            anchor="w",
-        )
-        self.form_title.pack(fill="x", pady=(0, 1))
-
-        self.form_subtitle = tk.Label(
-            self.form_frame,
-            text="Choose a username and create a secure password.",
-            font=FONT_BODY,
-            fg=COLOR_SLATE_MUTED,
-            bg=COLOR_SURFACE,
-            anchor="w",
-        )
-        self.form_subtitle.pack(fill="x", pady=(0, 6))
-
-        self.divider_right = create_hairline(self.form_frame, orient="horizontal", color=COLOR_HAIRLINE)
-        self.divider_right.pack(fill="x", pady=(0, 8))
-
-        # 3C. Username Field (Height: 41px)
         self.user_frame, self.user_entry, self.user_var = create_labeled_entry(
-            self.form_frame,
-            label_text="Username",
-            placeholder="Choose a unique username",
-            bg=COLOR_SURFACE,
+            self.form_frame, "Username", "3–20 characters", bg=COLOR_CANVAS
         )
-        self.user_frame.pack_configure(pady=(0, 4))
-
-        # 3D. Password Field with integrated Show/Hide toggle (Height: 41px)
+        self.user_frame.pack(fill="x", pady=(0, 9))
         self.password_helper = PasswordEntryHelper(
-            self.form_frame,
-            label_text="Password",
-            placeholder="Enter your password",
-            parent_bg=COLOR_SURFACE,
+            self.form_frame, "Password", parent_bg=COLOR_CANVAS
         )
-        self.password_helper.container.pack_configure(pady=(0, 2))
+        self.password_helper.container.pack(fill="x", pady=(0, 5))
 
-        # 3E. Password Strength Indicator (Numeric %, Label & Progress Canvas)
-        self.strength_container = tk.Frame(self.form_frame, bg=COLOR_SURFACE)
-        self.strength_container.pack(fill="x", pady=(0, 6))
-
-        strength_header = tk.Frame(self.strength_container, bg=COLOR_SURFACE)
-        strength_header.pack(fill="x")
-
-        strength_title = tk.Label(
-            strength_header,
-            text="PASSWORD STRENGTH",
-            font=FONT_EYEBROW,
-            fg=COLOR_SLATE_MUTED,
-            bg=COLOR_SURFACE,
-        )
-        strength_title.pack(side="left")
-
-        self.strength_status = tk.Label(
-            strength_header,
-            text="Enter password",
-            font=FONT_EYEBROW,
-            fg=COLOR_SLATE_LIGHT,
-            bg=COLOR_SURFACE,
-        )
+        meter = tk.Frame(self.form_frame, bg=COLOR_CANVAS)
+        meter.pack(fill="x", pady=(0, 9))
+        meter_top = tk.Frame(meter, bg=COLOR_CANVAS)
+        meter_top.pack(fill="x")
+        make_label(meter_top, "PASSWORD STRENGTH", size=7, color=COLOR_SLATE_MUTED,
+                   bg=COLOR_CANVAS, weight="bold").pack(side="left")
+        self.strength_status = make_label(meter_top, "Awaiting input", size=7,
+                                          color=COLOR_SLATE_LIGHT, bg=COLOR_CANVAS,
+                                          weight="bold")
         self.strength_status.pack(side="right")
+        self.strength_bar = tk.Canvas(meter, height=5, bg=COLOR_HAIRLINE,
+                                      highlightthickness=0, bd=0)
+        self.strength_bar.pack(fill="x", pady=(6, 0))
+        self.strength_bar.bind("<Configure>", self._redraw_strength_bar, add="+")
 
-        # Hairline canvas progress bar
-        self.strength_bar = tk.Canvas(
-            self.strength_container,
-            height=4,
-            bg=COLOR_HAIRLINE,
-            highlightthickness=0,
-        )
-        self.strength_bar.pack(fill="x", pady=(3, 0))
-        self.strength_bar.bind("<Configure>", lambda _e: self._redraw_strength_bar())
-
-        # 3F. Confirm Password Field with independent Show/Hide toggle & Integrated Match Status (Height: 41px)
         self.confirm_helper = PasswordEntryHelper(
-            self.form_frame,
-            label_text="Confirm Password",
-            placeholder="Re-enter your password",
-            parent_bg=COLOR_SURFACE,
+            self.form_frame, "Confirm password", parent_bg=COLOR_CANVAS
         )
-        self.confirm_helper.container.pack_configure(pady=(0, 2))
+        self.confirm_helper.container.pack(fill="x", pady=(0, 4))
+        self.match_feedback = make_label(self.confirm_helper.container, "", size=7,
+                                         color=COLOR_SLATE_MUTED, bg=COLOR_CANVAS,
+                                         weight="bold")
+        self.match_feedback.pack(anchor="e", pady=(4, 0))
 
-        # Re-organize confirm_helper label into header row with match_feedback on right
-        self.confirm_helper.label.pack_forget()
-        confirm_header = tk.Frame(self.confirm_helper.container, bg=COLOR_SURFACE)
-        confirm_header.pack(fill="x", pady=(0, 3), before=self.confirm_helper.border_box)
+        self.banner = MessageBanner(self.form_frame, bg=COLOR_CANVAS, reserve_space=True)
+        self.banner.frame.pack_configure(pady=(0, 4))
+        self.signup_btn = make_button(self.form_frame, "Create local account   →",
+                                      self._handle_signup_click, variant="primary",
+                                      padx=18, pady=12)
+        self.signup_btn.pack(fill="x", pady=(0, 12))
 
-        self.confirm_helper.label = tk.Label(
-            confirm_header,
-            text="Confirm Password",
-            font=self.confirm_helper.label.cget("font"),
-            fg=COLOR_INK,
-            bg=COLOR_SURFACE,
-            anchor="w",
-        )
-        self.confirm_helper.label.pack(side="left")
+        footer = tk.Frame(self.form_frame, bg=COLOR_CANVAS)
+        footer.pack(fill="x")
+        make_label(footer, "Already registered?", size=9, color=COLOR_SLATE_MUTED,
+                   bg=COLOR_CANVAS).pack(side="left")
+        make_button(footer, "Return to sign in  ↗", self._goto_login,
+                    variant="ghost", padx=7, pady=4,
+                    font=("Segoe UI", 9, "bold")).pack(side="left", padx=(5, 0))
 
-        self.match_feedback = tk.Label(
-            confirm_header,
-            text="",
-            font=FONT_CAPTION_BOLD,
-            fg=COLOR_SURFACE,
-            bg=COLOR_SURFACE,
-            anchor="e",
-        )
-        self.match_feedback.pack(side="right")
-
-        # 3G. Reserved Fixed-Height Inline Feedback Banner (24px, zero layout jump)
-        self.banner = MessageBanner(
-            self.form_frame,
-            bg=COLOR_SURFACE,
-            reserve_space=True,
-        )
-        self.banner.frame.configure(height=24)
-        self.banner.frame.pack_configure(pady=(0, 6))
-
-        # 3H. Primary Action Button (Height: 43px)
-        self.signup_btn = ttk.Button(
-            self.form_frame,
-            text="Create account  →",
-            style="Primary.TButton",
-            command=self._handle_signup_click,
-            cursor="hand2",
-        )
-        self.signup_btn.pack(fill="x", pady=(2, 8))
-
-        # 3I. Secondary Navigation to Sign In
-        login_row = tk.Frame(self.form_frame, bg=COLOR_SURFACE)
-        login_row.pack(anchor="w", pady=(0, 0))
-
-        login_label = tk.Label(
-            login_row,
-            text="Already have an account?",
-            font=FONT_BODY,
-            fg=COLOR_SLATE_MUTED,
-            bg=COLOR_SURFACE,
-        )
-        login_label.pack(side="left", padx=(0, 6))
-
-        self.login_link = tk.Button(
-            login_row,
-            text="Return to sign in  →",
-            relief="flat",
-            bd=0,
-            bg=COLOR_SURFACE,
-            fg=COLOR_INDIGO,
-            activebackground=COLOR_SURFACE,
-            activeforeground=COLOR_INDIGO_HOVER,
-            font=FONT_BODY_BOLD,
-            command=self._goto_login,
-            cursor="hand2",
-        )
-        self.login_link.pack(side="left")
-
-        # Responsive layout listener on right pane
-        def _on_right_pane_resize(event):
-            if event.widget != right_pane:
-                return
-            pw = event.width
-            ph = event.height
-            target_w = min(490, max(320, pw - 64))
-            self.form_frame.place_configure(width=target_w)
-
-            # Responsive typography and paddings
-            if ph < 560:
-                self.form_title.configure(font=("Segoe UI", 20, "bold"))
-                self.editorial_id.pack_configure(pady=(0, 0))
-                self.form_title.pack_configure(pady=(0, 0))
-                self.form_subtitle.pack_configure(pady=(0, 2))
-                self.divider_right.pack_configure(pady=(0, 4))
-                self.user_frame.pack_configure(pady=(0, 2))
-                self.password_helper.container.pack_configure(pady=(0, 2))
-                self.strength_container.pack_configure(pady=(0, 3))
-                self.confirm_helper.container.pack_configure(pady=(0, 2))
-                self.banner.frame.configure(height=22)
-                self.banner.frame.pack_configure(pady=(0, 4))
-                self.signup_btn.pack_configure(pady=(2, 6))
-            else:
-                self.form_title.configure(font=FONT_DISPLAY_1)
-                self.editorial_id.pack_configure(pady=(0, 1))
-                self.form_title.pack_configure(pady=(0, 1))
-                self.form_subtitle.pack_configure(pady=(0, 6))
-                self.divider_right.pack_configure(pady=(0, 8))
-                self.user_frame.pack_configure(pady=(0, 4))
-                self.password_helper.container.pack_configure(pady=(0, 2))
-                self.strength_container.pack_configure(pady=(0, 6))
-                self.confirm_helper.container.pack_configure(pady=(0, 2))
-                self.banner.frame.configure(height=24)
-                self.banner.frame.pack_configure(pady=(0, 6))
-                self.signup_btn.pack_configure(pady=(2, 8))
-
-        right_pane.bind("<Configure>", _on_right_pane_resize)
-
-        # 4. Live Reactive Listeners
+        self._current_score = 0
+        self._current_color = COLOR_HAIRLINE
         t1 = self.password_helper.entry_var.trace_add("write", self._on_password_changed)
         t2 = self.confirm_helper.entry_var.trace_add("write", self._on_confirm_changed)
-        self._trace_ids.append((self.password_helper.entry_var, t1))
-        self._trace_ids.append((self.confirm_helper.entry_var, t2))
+        self._trace_ids.extend([
+            (self.password_helper.entry_var, t1),
+            (self.confirm_helper.entry_var, t2),
+        ])
+        self.user_entry.bind("<Return>", lambda _e: self.password_helper.entry.focus_set())
+        self.password_helper.entry.bind("<Return>", lambda _e: self.confirm_helper.entry.focus_set())
+        self.confirm_helper.entry.bind("<Return>", lambda _e: self._handle_signup_click())
 
-        # 5. Fluid Keyboard Navigation
-        self.user_entry.bind(
-            "<Return>",
-            lambda _e: self.password_helper.entry.focus_set(),
-        )
-        self.password_helper.entry.bind(
-            "<Return>",
-            lambda _e: self.confirm_helper.entry.focus_set(),
-        )
-        self.confirm_helper.entry.bind(
-            "<Return>",
-            lambda _e: self._handle_signup_click(),
-        )
-
-    def _cleanup_traces(self, _event=None) -> None:
-        """Removes StringVar traces on widget destruction to prevent stale callbacks."""
+    def _cleanup_traces(self, event=None):
+        if event is not None and event.widget is not self:
+            return
         for var, trace_id in self._trace_ids:
             try:
                 var.trace_remove("write", trace_id)
@@ -518,146 +143,88 @@ class SignupScreen(ttk.Frame):
                 pass
         self._trace_ids.clear()
 
-    def _on_password_changed(self, *args) -> None:
-        """Evaluates password policy and calculates real-time strength."""
+    def _on_password_changed(self, *_args):
         if not self.winfo_exists():
             return
-
         password = self.password_helper.get()
-
-        # 1. Update 5-rule policy checklist
         status = get_password_policy_status(password)
         for key, row in self.checklist_rows.items():
-            if status[key]:
-                row["icon"].configure(text="✓", fg=COLOR_SEMANTIC_GREEN)
-                row["label"].configure(fg=COLOR_INK, font=FONT_CAPTION_BOLD)
-            else:
-                row["icon"].configure(text="○", fg=COLOR_SLATE_LIGHT)
-                row["label"].configure(fg=COLOR_SLATE_MUTED, font=FONT_CAPTION)
-
-        # 2. Update visual password strength
+            passed = bool(status.get(key))
+            row["icon"].configure(text="✓" if passed else "○",
+                                  fg=COLOR_ACCENT if passed else "#778477")
+            row["label"].configure(fg="#F0F3E7" if passed else "#AAB4A5",
+                                   font=("Segoe UI", 8, "bold" if passed else "normal"))
         if not password:
-            self.strength_status.configure(
-                text="Enter password",
-                fg=COLOR_SLATE_LIGHT,
-            )
-            self._current_score = 0
-            self._current_color = COLOR_HAIRLINE
+            self._current_score, self._current_color = 0, COLOR_HAIRLINE
+            self.strength_status.configure(text="Awaiting input", fg=COLOR_SLATE_LIGHT)
             self.strength_bar.delete("all")
         else:
             score, label, color = calculate_password_strength(password)
-            self._current_score = score
-            self._current_color = color
-            self.strength_status.configure(
-                text=f"{label}  •  {score}%",
-                fg=color,
-            )
+            self._current_score, self._current_color = score, color
+            self.strength_status.configure(text=f"{label}  /  {score}%", fg=color)
             self._redraw_strength_bar()
-
-        # 3. Synchronize confirmation matching
         self._update_matching_status()
 
-    def _on_confirm_changed(self, *args) -> None:
-        """Validates real-time confirmation equality as user types."""
+    def _on_confirm_changed(self, *_args):
+        if self.winfo_exists():
+            self._update_matching_status()
+
+    def _update_matching_status(self):
+        password, confirm = self.password_helper.get(), self.confirm_helper.get()
+        if not password or not confirm:
+            self.match_feedback.configure(text="", fg=COLOR_SLATE_MUTED)
+        elif password == confirm:
+            self.match_feedback.configure(text="✓  Passwords match", fg=COLOR_SEMANTIC_GREEN)
+        else:
+            self.match_feedback.configure(text="!  Passwords do not match", fg="#B14B43")
+
+    def _redraw_strength_bar(self, _event=None):
         if not self.winfo_exists():
             return
-        self._update_matching_status()
-
-    def _update_matching_status(self) -> None:
-        """Compares exact characters of password and confirm fields."""
-        password = self.password_helper.get()
-        confirm = self.confirm_helper.get()
-
-        if not password or not confirm:
-            # Neutral / blank when either field is empty
-            self.match_feedback.configure(text="", fg=COLOR_SURFACE)
-        elif password == confirm:
-            # Exact match
-            self.match_feedback.configure(
-                text="✓  Passwords match",
-                fg=COLOR_SEMANTIC_GREEN,
-            )
-        else:
-            # Mismatch
-            self.match_feedback.configure(
-                text="✕  Passwords do not match",
-                fg=COLOR_SEMANTIC_RED,
-            )
-
-    def _redraw_strength_bar(self, _event=None) -> None:
-        """Redraws the strength meter bar smoothly on canvas."""
-        score = getattr(self, "_current_score", 0)
-        color = getattr(self, "_current_color", COLOR_HAIRLINE)
-
         self.strength_bar.delete("all")
-        if score <= 0:
-            return
+        width = max(1, self.strength_bar.winfo_width())
+        fill_width = int(width * (getattr(self, "_current_score", 0) / 100))
+        if fill_width > 0:
+            self.strength_bar.create_rectangle(0, 0, fill_width, 5,
+                                               fill=getattr(self, "_current_color", COLOR_ACCENT),
+                                               outline="")
 
-        width = self.strength_bar.winfo_width()
-        if width <= 1:
-            width = 300  # Fallback width if not rendered yet
-
-        fill_width = max(4, int((score / 100.0) * width))
-        self.strength_bar.create_rectangle(
-            0, 0, fill_width, 4, fill=color, outline=""
-        )
-
-    def _handle_signup_click(self) -> None:
-        """Validates inputs and invokes auth_service.register_user atomically."""
+    def _handle_signup_click(self):
         self.banner.clear()
-
-        # Read exact inputs without trimming passwords
         username = self.user_var.get()
         password = self.password_helper.get()
         confirm_password = self.confirm_helper.get()
-
-        # Prevent concurrent duplicate submissions
-        self.signup_btn.configure(state="disabled")
+        if not username.strip():
+            self.banner.show_error("Choose a username before creating the account.")
+            self.user_entry.focus_set()
+            return
+        self.signup_btn.configure(state="disabled", text="Creating your account…")
         self.update_idletasks()
-
         try:
             success, message = register_user(
-                username,
-                password,
-                confirm_password,
+                username, password, confirm_password,
                 db_path=getattr(self.app, "db_path", None),
             )
-
             if not success:
                 self.banner.show_error(message)
-                self.signup_btn.configure(state="normal")
-
-                # Contextual focus assistance
-                msg_lower = message.lower()
-                if "username" in msg_lower:
+                msg = message.lower()
+                if "username" in msg:
                     self.user_entry.focus_set()
-                elif "match" in msg_lower:
+                elif "match" in msg:
                     self.confirm_helper.entry.focus_set()
-                elif "password" in msg_lower:
+                else:
                     self.password_helper.entry.focus_set()
             else:
-                # Reset all fields and indicators
                 self.user_var.set("")
-                self.password_helper.set("")
-                self.confirm_helper.set("")
-                self.strength_bar.delete("all")
-                self.strength_status.configure(
-                    text="Enter password",
-                    fg=COLOR_SLATE_LIGHT,
-                )
-                self.match_feedback.configure(text="", fg=COLOR_SURFACE)
-
-                # Route to Login screen with verified registration banner
+                self.password_helper.clear()
+                self.confirm_helper.clear()
                 from ui.screens.login import LoginScreen
-                self.app.show_screen(
-                    LoginScreen,
-                    success_message="Account created successfully. Please log in.",
-                )
+                self.app.show_screen(LoginScreen,
+                                     success_message="Account created. Sign in with your new credentials.")
         finally:
             if self.winfo_exists():
-                self.signup_btn.configure(state="normal")
+                self.signup_btn.configure(state="normal", text="Create local account   →")
 
-    def _goto_login(self) -> None:
-        """Navigates back to the Login screen."""
+    def _goto_login(self):
         from ui.screens.login import LoginScreen
         self.app.show_screen(LoginScreen)
